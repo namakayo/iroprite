@@ -101,6 +101,8 @@ const colorPicker={
   pointer:undefined,
   hexId:undefined
 }
+const palette=[];
+
 let popup=[];
 
 let fpsCounterId;
@@ -557,11 +559,19 @@ const buttonPresets=[
     }
   },
   {
-    type:"main",
-    name:"eyedropper",
-    func:()=>{
-      mode.before=mode.main;
-      mode.main="eyedropper";
+    type:"radial",
+    name:"extra",
+    indicate:["eyedropper"],
+    
+    radial:(p,id,pos)=>{
+      radialMenu(pos,id,true,0,
+        {
+          name:"eyedropper",
+          func:()=>{
+            mode.main="eyedropper";
+          }
+        }
+      );
     }
   },
   {
@@ -626,6 +636,9 @@ function initBottomBar(){
     const margin=dpr;
     const pos=new Vec(Math.floor(buttonCount/2),buttonCount%2===0?1:0);
     const bPos=new Vec(pos.x*size+margin+size/2,canv.height-pos.y*size+margin-size/2);
+    if(buttonCount>=6){
+      bPos.x=ui.w-size/2;
+    }
     const b=new BoxNode(
       `${bPos.x}px`,
       `${bPos.y}px`
@@ -717,6 +730,8 @@ function initUI(){
   initBottomBar();
   updateButtons();
   const fpsCounter=new BoxNode(1,0);
+  fpsCounter.x=`${ui.w}px`;
+  fpsCounter.y=`${dpr}px`;
   fpsCounter.w="40px";
   fpsCounter.h="20px";
   fpsCounter.text="fps";
@@ -726,6 +741,8 @@ function initUI(){
   fpsCounter.style="normal/textColor:black";
   ui.add(fpsCounter);
   fpsCounterId=fpsCounter.id;
+  initColorBar();
+  updateColorPicker();
   initLayerUI();
   updateLayerUI();
 }
@@ -855,11 +872,26 @@ function openPopup(name){
 function colorPickerColor(){
   return Color.rgb(colorPicker.r,colorPicker.g,colorPicker.b);
 }
+function initColorBar(){
+  const b=new BoxNode(0,0);
+  b.w=`${ui.w}px`;
+  b.h=`${dpr}px`;
+  b.align=-1;
+  b.baseline=-1;
+  b.z=3;
+  colorPicker.colorBarId=ui.add(b);
+}
 function updateColorPicker(){
   const rgb=Color.hslToRgb(colorPicker.h,colorPicker.s,colorPicker.l);
   colorPicker.r=rgb.r;
   colorPicker.g=rgb.g;
   colorPicker.b=rgb.b;
+  
+  const colorBar=ui.find(colorPicker.colorBarId);
+  if(colorBar!=undefined){
+    console.log("t")
+    colorBar.fillColor=colorPickerColor().toHex();
+  }
   
   if(colorPicker.hexId==undefined||ui.find(colorPicker.hexId)==undefined)return;
   const hexInput=ui.find(colorPicker.hexId);
@@ -1177,6 +1209,15 @@ function deleteLayer(i){
   updateLayerUI();
 }
 
+function initPalette(){
+  for(let i=0;i<8;i++){
+    const p={
+      
+    };
+    const s=new BoxNode();
+    palette.push(p);
+  }
+}
 
 
 function drawTile(pos){
@@ -1318,7 +1359,6 @@ function chunkify(pixels){
     chunked[stringPos].size=1;
   });
   
-  //im sorry
   while(chunkSize<=Math.max(drawing.size.x,drawing.size.y)){
     for(let x=0;x<drawing.size.x;x+=chunkSize){
       for(let y=0;y<drawing.size.y;y+=chunkSize){
