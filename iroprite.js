@@ -68,7 +68,7 @@ let beforeChanged=new Map();
 let cacheChanged=new Map();
 let drawing={
   currentLayer:0,
-  size:Vec.square(128)
+  size:Vec.square(64)
 };
 const cachedCanvas=[document.createElement("canvas")];
 cachedCanvas[0].width=drawing.size.x;
@@ -357,6 +357,7 @@ pointer.move=(p,id,d)=>{
         angle=(angle%Mathk.TAU+Math.PI)%Mathk.TAU;
         part=Math.floor(angle*rMenu.menus.length/Mathk.TAU);
       }
+      
       rMenu.cancel=
       Vec.dst(p,pos)<sizes.radialMenuDistanceLimitMin
       ||
@@ -968,7 +969,7 @@ function initLayerUI(){
   addb.hoverStyle=addb.style+`,fillColor:${theme.hover.toHex()}`;
   addb.hovercStyle=addb.style+`,fillColor:${theme.hoverc.toHex()}`;
   addb.activeStyle=addb.style+`,fillColor:${theme.active.toHex()}`;
-  addb.text="+";
+  
   const addbPos=new Vec(ui.w-size/2,ui.h-sizes.bottomBar-sizes.layerBar/2);
   addb.x=`${addbPos.x}px`;
   addb.y=`${addbPos.y}px`;
@@ -993,7 +994,39 @@ function initLayerUI(){
       )
     }
   };
+  addb.text="+ -";
+  const movb=Utils.clone(addb);
+  const movbPos=new Vec(ui.w-size*3/2,ui.h-sizes.bottomBar-sizes.layerBar/2);
+  movb.x=`${movbPos.x}px`;
+  movb.y=`${movbPos.y}px`;
+  movb.onclicks={
+    "start":(p,id)=>{
+      if(buttonDisableTimer>0)return;
+      
+      radialMenu(movbPos,id,true,0,
+        {
+          name:"<-",
+          func:()=>{
+            if(drawing.currentLayer>0){
+              swapLayer(drawing.currentLayer,drawing.currentLayer-1);
+            }
+          }
+        },
+        {
+          name:"->",
+          func:()=>{
+            if(drawing.currentLayer<layers.length-1){
+              swapLayer(drawing.currentLayer,drawing.currentLayer+1);
+            }
+          }
+        }
+      )
+    }
+  };
+  movb.text="<->";
+  
   ui.add(addb);
+  ui.add(movb);
 }
 function updateLayerUI(){
   const padding=dpr*3;
@@ -1087,6 +1120,22 @@ function updateLayerInternals(){
   }
 }
 
+function swapLayer(from,to){
+  for(const e of [
+    layers,
+    cachedCanvas,
+    cache,
+    layersHistory,
+    layersVisible
+  ]){
+    [e[to],e[from]]=[e[from],e[to]];
+  }
+  
+  drawing.currentLayer=to;
+  
+  updateLayerInternals();
+  updateLayerUI();
+}
 function newLayer(i=layers.length){
   layers.splice(i,0,new Map());
   cachedCanvas.splice(i,0,document.createElement("canvas"));
@@ -1095,14 +1144,11 @@ function newLayer(i=layers.length){
   cache.splice(i,0,undefined);
   layersHistory.splice(i,0,[]);
   layersVisible.splice(i,0,true);
-  cacheDrawers.splice(i,0,new K.Drawer(cachedCanvas[cachedCanvas.length-1],`cache${cachedCanvas.length-1}`));
+  cacheDrawers.splice(i,0,new K.Drawer(cachedCanvas[i],`cache${i}`));
   
   updateLayerInternals();
   updateLayerUI();
 }
-newLayer();
-newLayer();
-newLayer();
 function deleteLayer(i){
   layers.splice(i,1);
   layersHistory.splice(i,1);
@@ -1238,15 +1284,9 @@ function draw(dt){
   for(let i=drawing.currentLayer+1;i<layers.length;i++){
     drawLayer(i);
   }
-  Draw.channel(1);
-  if(cached){
-    if(cache[drawing.currentLayer]){
-      Draw.image(cache[drawing.currentLayer]);
-    }
-  }
   
   lastFps??=1000/dt;
-  lastFps=lastFps-((lastFps-1000/dt)*0.1);
+  lastFps=lastFps-((lastFps-1000/dt)*0.2);
   ui.getById(fpsCounterId).text=`${Math.round(lastFps)} fps`;
   ui.draw();
 }
@@ -1352,7 +1392,7 @@ function tryCache(){
 }
 
 ui.debugPointer=true;
-const raf=new K.Raf((dt)=>{
+const raf=new K.Raf((dt,t)=>{
   
   if(!backgroundCache&&!cachingBackground){
     cachingBackground=true;

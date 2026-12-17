@@ -10,4 +10,6 @@ Any sprites made with Iroprite is yours and you are free to use, modify, share, 
 
 **This is still work in progress!**
 
+By the way it is recommended to use small amount of layers as possible because they are quite memory heavy.
+
 <sub>blame jaavscript for lag</sub>
