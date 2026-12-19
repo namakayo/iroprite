@@ -2,6 +2,8 @@ import {QJSON} from "../utils/qjson.js";
 
 export class Utils{
   static clone(obj){
+    //shallow, does not clone objects within
+    if(obj===null||typeof obj!=="object")return obj;
     return Object.create(Object.getPrototypeOf(obj),Object.getOwnPropertyDescriptors(obj));
   }
   static pause(ms){

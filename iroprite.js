@@ -491,38 +491,10 @@ function radialMenu(pos,id,half=false,offset=0,...menus){
 }
 const buttonPresets=[
   {
-    type:"main",
-    name:"view",
-    func:()=>{
-      mode.main="view";
-    }
-  },
-  {
-    type:"popup",
-    name:"color",
-    func:()=>{
-      togglePopup("color");
-    }
-  },
-  {
-    type:"main",
-    name:"brush",
-    func:()=>{
-      mode.main="brush";
-    }
-  },
-  {
-    type:"main",
-    name:"eraser",
-    func:()=>{
-      mode.main="eraser";
-    }
-  },
-  {
     type:"radial",
     name:"undoredo",
     radial:(p,id,pos)=>{
-      radialMenu(pos,id,true,0,
+      radialMenu(pos,id,true,Math.PI/2,
         {
           name:"undo",
           func:()=>{
@@ -559,19 +531,24 @@ const buttonPresets=[
     }
   },
   {
-    type:"radial",
-    name:"extra",
-    indicate:["eyedropper"],
-    
-    radial:(p,id,pos)=>{
-      radialMenu(pos,id,true,0,
-        {
-          name:"eyedropper",
-          func:()=>{
-            mode.main="eyedropper";
-          }
-        }
-      );
+    type:"popup",
+    name:"color",
+    func:()=>{
+      togglePopup("color");
+    }
+  },
+  {
+    type:"main",
+    name:"brush",
+    func:()=>{
+      mode.main="brush";
+    }
+  },
+  {
+    type:"main",
+    name:"eraser",
+    func:()=>{
+      mode.main="eraser";
     }
   },
   {
@@ -613,6 +590,29 @@ const buttonPresets=[
     }
   },
   {
+    type:"radial",
+    name:"extra",
+    indicate:["eyedropper"],
+    
+    radial:(p,id,pos)=>{
+      radialMenu(pos,id,true,0,
+        {
+          name:"eyedropper",
+          func:()=>{
+            mode.main="eyedropper";
+          }
+        }
+      );
+    }
+  },
+  {
+    type:"main",
+    name:"view",
+    func:()=>{
+      mode.main="view";
+    }
+  },
+  {
     type:"popup",
     name:"settings",
     func:()=>{
@@ -635,7 +635,7 @@ function initBottomBar(){
     const size=sizes.bottomBar/2;
     const margin=dpr;
     const pos=new Vec(Math.floor(buttonCount/2),buttonCount%2===0?1:0);
-    const bPos=new Vec(pos.x*size+margin+size/2,canv.height-pos.y*size+margin-size/2);
+    const bPos=new Vec(pos.x*size+size/2,canv.height-pos.y*size-size/2);
     if(buttonCount>=6){
       bPos.x=ui.w-size/2;
     }
@@ -745,6 +745,9 @@ function initUI(){
   updateColorPicker();
   initLayerUI();
   updateLayerUI();
+  
+  initPalette();
+  updatePalette();
 }
 initUI();
 function openPopup(name){
@@ -781,12 +784,89 @@ function openPopup(name){
     ui.addClickBlocker(cb);
   }
   if(name==="color"){
+    
+    const origin=new Vec(ui.w/2,ui.h*6.5/10);
+    function newSlider(key,y,w,g=[]){
+      const s=new BoxNode();
+      s.x=`${origin.x}px`;
+      s.y=`${y}px`;
+      s.w=`${w}px`;
+      s.h=`${sizes.inputHeight}px`;
+      s.z=2;
+      const rect=s.getBox(ui);
+      const hand=Utils.clone(s);
+      hand.x=`${rect.x+colorPicker[key]*rect.w}px`;
+      hand.w=`${sizes.inputHeight/2}px`;
+      hand.z=2.1;
+      hand.style=`normal/border,borderWidth:${dpr/2},borderColor:${Color.gray(0.9).toHex()}`;
+      s.handId=ui.add(hand);
+      s.tid=undefined;
+      
+      s.clickable=true;
+      
+      s.key=key;
+      s.moveSlider=(value)=>{
+        colorPicker[s.key]=value;
+        const h=ui.find(s.handId);
+        if(h!=undefined){
+          h.x=`${rect.x+value*rect.w}px`;
+        }
+      }
+      
+      s.onclicks={
+        "move":(p,id)=>{
+          if(id===s.tid){
+            const value=Mathk.clamp((p.x-rect.x)/rect.w,0,1);
+            s.moveSlider(value);
+            updateColorPicker();
+            updateColorPickerUI();
+          }
+        }
+      }
+      s.onclicks.start=(p,id)=>{
+        s.tid=id;
+        s.onclicks.move(p,id);
+      }
+      
+      colorPicker["sliders-"+key]=ui.add(s);
+      
+      const tas=ui.findTouchAreas(s.id);
+      for(const ta of tas){
+        if(ta.state==="move"){
+          ta.x=0.5;
+          ta.y=0.5;
+          ta.w=1;
+          ta.h=1;
+          ta.z=999;
+        }
+      }
+      
+      s.g=g;
+      s.setGradient=()=>{
+        const gradient=uidrawer.ctx.createLinearGradient(rect.x,rect.y,rect.x+rect.w,rect.y);
+        for(let i=0;i<s.g.length;i++){
+          gradient.addColorStop(i/(s.g.length-1),s.g[i]);
+        }
+        s.fillColor=gradient;
+      }
+      s.setGradient();
+      
+      popup.push(s);
+      popup.push(hand);
+      
+      return s;
+    }
+    const sliderWidth=sizes.colorSquare+sizes.colorSliderWidth;
+    
+    const sSlider=newSlider("s",origin.y,sliderWidth);
+    const lSlider=newSlider("l",origin.y+sizes.inputHeight*2,sliderWidth);
+    
     const colorSquare=new BoxNode(0.5,0.4);
     colorSquare.x=`${colorSquare.getBox(ui).xc-sizes.colorSliderWidth/2}px`;
     colorSquare.w=`${sizes.colorSquare}px`;
     colorSquare.h=`${sizes.colorSquare}px`;
     colorSquare.style="normal/";
-    colorSquare.z=2
+    colorSquare.z=2;
     const rect=colorSquare.getBox(ui);
     const gradient=uidrawer.ctx.createLinearGradient(rect.x,rect.y,rect.x+rect.w,rect.y);
     gradient.addColorStop(0,"white");
@@ -889,7 +969,6 @@ function updateColorPicker(){
   
   const colorBar=ui.find(colorPicker.colorBarId);
   if(colorBar!=undefined){
-    console.log("t")
     colorBar.fillColor=colorPickerColor().toHex();
   }
   
@@ -919,6 +998,42 @@ function updateColorPickerUI(){
     circle.w="20px";
     circle.h="w1";
     circle.fillColor=colorPickerColor().toHex();
+  }
+  updateColorPickerUISlider();
+}
+function updateColorPickerUISlider(){
+  const sSlider=ui.find(colorPicker["sliders-s"]);
+  
+  if(sSlider!=undefined){
+    const s=sSlider;
+    s.moveSlider(colorPicker.s);
+    s.g=[
+      Color.hslToRgb(colorPicker.h,0,colorPicker.l).toHex(),
+      Color.hslToRgb(colorPicker.h,1,colorPicker.l).toHex()
+    ];
+    s.setGradient();
+    const h=ui.find(s.handId);
+    if(h!=undefined){
+      h.fillColor=colorPickerColor().toHex();
+    }
+  }
+  
+  const lSlider=ui.find(colorPicker["sliders-l"]);
+  
+  if(lSlider!=undefined){
+    const s=lSlider;
+    s.moveSlider(colorPicker.l);
+    
+    s.g=[];
+    const res=60;
+    for(let i=0;i<=res;i++){
+      s.g.push(Color.hslToRgb(colorPicker.h,colorPicker.s,i/res).toHex());
+    }
+    s.setGradient();
+    const h=ui.find(s.handId);
+    if(h!=undefined){
+      h.fillColor=Color.hslToRgb(colorPicker.h,0,colorPicker.l).toHex();
+    }
   }
 }
 function updateColorPickerUIHue(){
@@ -1014,7 +1129,9 @@ function initLayerUI(){
         {
           name:"-",
           func:()=>{
-            deleteLayer(drawing.currentLayer);
+            if(layers.length>1){
+              deleteLayer(drawing.currentLayer);
+            }
           }
         },
         {
@@ -1023,7 +1140,7 @@ function initLayerUI(){
             newLayer(drawing.currentLayer+1);
           }
         }
-      )
+      );
     }
   };
   addb.text="+ -";
@@ -1052,7 +1169,7 @@ function initLayerUI(){
             }
           }
         }
-      )
+      );
     }
   };
   movb.text="<->";
@@ -1212,11 +1329,105 @@ function deleteLayer(i){
 function initPalette(){
   for(let i=0;i<8;i++){
     const p={
-      
+      id:undefined,
+      colors:[]
     };
     const s=new BoxNode();
+    s.childs=[];
+    s.clickable=true;
+    s.onclicks={
+      "start":(p,id)=>{
+        if(buttonDisableTimer>0)return;
+        if(s.rpos==undefined)return;
+        
+        radialMenu(s.rpos,id,true,0,
+          {
+            name:"-",
+            func:()=>{
+              if(layers.length>1){
+                
+              }
+            }
+          },
+          {
+            name:"+",
+            func:()=>{
+              
+            }
+          }
+        );
+      }
+    }
+    
+    p.id=ui.add(s);
+    
     palette.push(p);
   }
+}
+function updatePalette(){
+  const size=sizes.bottomBar/2;
+  const padding=dpr*2;
+  const paddedSize=size-padding;
+  for(let i=0;i<palette.length;i++){
+    const p=palette[i];
+    const pos=new Vec(
+      Math.floor(i/2)*size+size*3.5,
+      ui.h-(i%2===0?1.5:0.5)*size
+    );
+    const s=ui.find(p.id);
+    if(s!=undefined){
+      s.w=`${paddedSize}px`;
+      s.h=s.w;
+      s.x=`${pos.x}px`;
+      s.y=`${pos.y}px`;
+      const tas=ui.findTouchAreas(s.id);
+      for(const ta of tas){
+        ta.x=pos.x/ui.w;
+        ta.y=pos.y/ui.h;
+        ta.w=paddedSize/ui.w;
+        ta.h=paddedSize/ui.h;
+      }
+      s.rpos=new Vec(pos.x,pos.y);
+      const spos=s.getBox(ui);
+      const size=pxlessVec(new Vec(s.w,s.h));
+      if(s.childs.length!==p.colors.length){
+        if(s.childs.length>0){
+          for(const cid of s.childs){
+            ui.delete(cid);
+          }
+        }
+        for(let i=0;i<p.colors.length;i++){
+          const color=p.colors[i];
+          const sc=new BoxNode();
+          sc.w=`${size.x/p.colors.length}px`;
+          sc.h=`${size.y}px`;
+          sc.x=`${spos.x+i*size.x/p.colors.length}px`;
+          sc.y=`${pos.y}px`;
+          sc.fillColor=color.toHex();
+          sc.align=-1;
+          s.childs.push(ui.add(sc));
+        }
+      }
+      if(p.colors.length>0){
+        s.visible=false;
+      }else{
+        s.visible=true;
+      }
+    }
+  }
+}
+
+palette[0].colors=[
+  Color.rgb(1,0,0),
+  Color.rgb(0,1,0),
+  Color.rgb(0,0,1)
+]
+updatePalette();
+function pxlessVec(vec){
+  return new Vec(
+    Number.isFinite(vec.x)?vec.x:Number(vec.x.slice(0,-2)),
+    Number.isFinite(vec.y)?vec.y:Number(vec.y.slice(0,-2))
+  );
 }
 
 
