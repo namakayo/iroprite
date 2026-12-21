@@ -125,4 +125,18 @@ export class Color{
     };
     return hsl;
   }
+  multiplyLightInPlace(amount){
+    rgb=Color.multiplyLight(this,amount);
+    this.r=rgb.r;
+    this.g=rgb.g;
+    this.b=rgb.b;
+    return this;
+  }
+  static multiplyLight(color,amount){
+    const hsl=color.toHsl();
+    hsl.l*=amount;
+    const rgb=Color.hslToRgb(hsl.h,hsl.s,hsl.l);
+    
+    return new Color(rgb.r,rgb.g,rgb.b);
+  }
 }

@@ -99,7 +99,11 @@ const colorPicker={
   s:0,
   l:0,
   pointer:undefined,
-  hexId:undefined
+  hexId:undefined,
+  palGroup:0,
+  palSlot:0,
+  lastGroup:-1,
+  lastSlot:-1
 }
 const palette=[];
 
@@ -114,6 +118,7 @@ let doubleClickTimer={
   
 }
 const doubleClickThreshold=300;
+let colorGroupUI=[];
 
 const dpr=window.devicePixelRatio;
 const sizes={
@@ -370,7 +375,12 @@ pointer.move=(p,id,d)=>{
           const r=40;
           sector.w=`${r*dpr}px`;
           sector.h=sector.w;
-          sector.fillColor=`${Color.gray(0.9).toHex()}`;
+          
+          if(sector.color!=undefined){
+            sector.fillColor=sector.color.toHex();
+          }else{
+            sector.fillColor=`${Color.gray(0.9).toHex()}`;
+          }
         }
       }else {
         for(const m in rMenu.menus){
@@ -379,7 +389,16 @@ pointer.move=(p,id,d)=>{
           const r=selected?50:35;
           sector.w=`${r*dpr}px`;
           sector.h=sector.w;
-          sector.fillColor=`${Color.gray(selected?1:0.9).toHex()}`;
+          
+          if(sector.color!=undefined){
+            sector.fillColor=sector.color.toHex();
+          }else{
+            if(selected){
+              sector.fillColor=`${Color.gray(1).toHex()}`;
+            }else{
+              sector.fillColor=`${Color.gray(0.8).toHex()}`;
+            }
+          }
         }
       }
       rMenu.selected=part;
@@ -453,6 +472,7 @@ function radialMenu(pos,id,half=false,offset=0,...menus){
   rMenu.arc.to=half?Math.PI:Mathk.TAU;
   rMenu.half=half;
   rMenu.offset=offset;
+  
   for(let i=0;i<count;i++){
     const m=menus[i];
     const sector=new BoxNode();
@@ -469,6 +489,8 @@ function radialMenu(pos,id,half=false,offset=0,...menus){
     textOffsetX:${Math.cos(angle)*r*dpr/3},
     textOffsetY:${Math.sin(angle)*r*dpr/3}`;
     sector.text=m.name;
+    sector.color=m.fillColor;
+    sector.fillColor=sector.color==undefined?"white":sector.color.toHex();
     
     ui.add(sector);
     rMenu.menus.push(sector);
@@ -776,16 +798,10 @@ function openPopup(name){
     cb.h=1;
     ui.addClickBlocker(cb);
   }
-  {
-    const cb=new ClickBlocker(0.5,0.5);
-    cb.w=0.8;
-    cb.h=0.7;
-    cb.z=1;
-    ui.addClickBlocker(cb);
-  }
+  
   if(name==="color"){
     
-    const origin=new Vec(ui.w/2,ui.h*6.5/10);
+    const origin=new Vec(ui.w/2,ui.h*5.5/10);
     function newSlider(key,y,w,g=[]){
       const s=new BoxNode();
       s.x=`${origin.x}px`;
@@ -861,7 +877,9 @@ function openPopup(name){
     const sSlider=newSlider("s",origin.y,sliderWidth);
     const lSlider=newSlider("l",origin.y+sizes.inputHeight*2,sliderWidth);
     
-    const colorSquare=new BoxNode(0.5,0.4);
+    const lastSliderRect=lSlider.getBox(ui);
+    
+    const colorSquare=new BoxNode(0.5,`${origin.y-sizes.colorSquare+sizes.inputHeight}px`);
     colorSquare.x=`${colorSquare.getBox(ui).xc-sizes.colorSliderWidth/2}px`;
     colorSquare.w=`${sizes.colorSquare}px`;
     colorSquare.h=`${sizes.colorSquare}px`;
@@ -946,7 +964,62 @@ function openPopup(name){
     popup.push(hexInput);
     colorPicker.hexId=ui.add(hexInput);
     
+    const addButton=new BoxNode();
+    addButton.w=`${sizes.colorSquare/3}px`;
+    addButton.h=`${sizes.inputHeight*2}px`;
+    addButton.x=`${ui.w/2}px`;
+    addButton.y=`${lastSliderRect.y+sizes.inputHeight*3}px`;
+    addButton.z=2;
+    addButton.clickable=true;
+    addButton.style=`rounded/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
+    addButton.hoverStyle=addButton.style+`,fillColor:${theme.hover.toHex()}`;
+    addButton.hovercStyle=addButton.style+`,fillColor:${theme.hoverc.toHex()}`;
+    addButton.activeStyle=addButton.style+`,fillColor:${theme.active.toHex()}`;
+    addButton.text="add";
+    addButton.onclicks={
+      "startend":(p,id,_,ta)=>{
+        ta.node.onclickFunc();
+      }
+    };
+    addButton.onclickFunc=()=>{
+      palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot+1,0,colorPickerColor());
+      colorPicker.palSlot++;
+    };
+    const deleteButton=Utils.clone(addButton);
+    deleteButton.x=`${ui.w/2-sizes.colorSquare/3}px`;
+    deleteButton.text="delete";
+    deleteButton.onclickFunc=()=>{
+      palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot,1);
+      colorPicker.palSlot--;
+    };
+    const saveButton=Utils.clone(addButton);
+    saveButton.x=`${ui.w/2+sizes.colorSquare/3}px`;
+    saveButton.text="save";
+    saveButton.onclickFunc=()=>{
+      palette[colorPicker.palGroup].colors[colorPicker.palSlot]=colorPickerColor();
+      colorPicker.lastSlot=-1;
+    };
+    
+    
+    ui.add(addButton);
+    popup.push(addButton);
+    ui.add(deleteButton);
+    popup.push(deleteButton);
+    ui.add(saveButton);
+    popup.push(saveButton);
+    
     updateColorPicker();
+    
+    popupBg.w=(rect.w*1.6)/ui.w;
+    popupBg.h=(lastSliderRect.y+sizes.inputHeight*9-rect.y)/ui.h;
+  }
+  
+  {
+    const cb=new ClickBlocker(0.5,0.5);
+    cb.w=popupBg.w;
+    cb.h=popupBg.h
+    cb.z=1;
+    ui.addClickBlocker(cb);
   }
 }
 function colorPickerColor(){
@@ -1000,6 +1073,7 @@ function updateColorPickerUI(){
     circle.fillColor=colorPickerColor().toHex();
   }
   updateColorPickerUISlider();
+  updateColorPickerUIGroup();
 }
 function updateColorPickerUISlider(){
   const sSlider=ui.find(colorPicker["sliders-s"]);
@@ -1032,9 +1106,62 @@ function updateColorPickerUISlider(){
     s.setGradient();
     const h=ui.find(s.handId);
     if(h!=undefined){
-      h.fillColor=Color.hslToRgb(colorPicker.h,0,colorPicker.l).toHex();
+      h.fillColor=colorPickerColor().toHex();
     }
   }
+}
+function updateColorPickerUIGroup(){
+  if(colorPicker.lastGroup===colorPicker.palGroup&&colorPicker.lastSlot===colorPicker.palSlot)return;
+  const lSlider=ui.find(colorPicker["sliders-l"]);
+  if(lSlider==undefined)return;
+  const lSliderRect=lSlider.getBox(ui);
+  colorPicker.lastGroup=colorPicker.palGroup;
+  colorPicker.lastSlot=colorPicker.palSlot;
+  const colors=palette[colorPicker.palGroup].colors;
+  const origin=new Vec(ui.w/2-sizes.colorSquare/1.5,lSliderRect.y+sizes.inputHeight*4.5);
+  const width=(ui.w/2+sizes.colorSquare/1.5)-origin.x;
+  for(const c of colorGroupUI){
+    ui.delete(c.id);
+  }
+  colorGroupUI=[];
+  for(let i=0;i<colors.length;i++){
+    const c=colors[i];
+    const s=new BoxNode();
+    s.align=-1;
+    s.baseline=0;
+    s.x=`${origin.x+width*i/colors.length}px`;
+    
+    s.y=`${origin.y+sizes.inputHeight}px`;
+    s.w=`${width/colors.length}px`;
+    s.h=colorPicker.palSlot===i?
+    `${sizes.inputHeight*1.5}px`:
+    `${sizes.inputHeight*2}px`;
+    s.z=2;
+    s.fillColor=c.toHex();
+    s.clickable=true;
+    s.onclicks={
+      "start":()=>{
+        if(colorPicker.palSlot===i){
+          copySelectedColor();
+        }else{
+          colorPicker.palSlot=i;
+        }
+      }
+    }
+    
+    colorGroupUI.push(s);
+    ui.add(s);
+    popup.push(s);
+  }
+}
+function copySelectedColor(){
+  const selected=palette[colorPicker.palGroup].colors[colorPicker.palSlot];
+  const hsl=selected.toHsl();
+  colorPicker.h=hsl.h;
+  colorPicker.s=hsl.s;
+  colorPicker.l=hsl.l;
+  updateColorPicker();
+  updateColorPickerUI();
 }
 function updateColorPickerUIHue(){
   if(colorPicker.huePointer==undefined){
@@ -1077,6 +1204,7 @@ function closePopup(){
   mode.popup=null;
   buttonDisableTimer=150;
   updateButtons();
+  updatePalette();
 }
 function togglePopup(name){
   if(mode.popup===null){
@@ -1092,6 +1220,8 @@ function togglePopup(name){
       mode.popup=null;
     }
   }
+  colorPicker.lastGroup=-1;
+  colorPicker.lastSlot=-1;
 }
 
 function initLayerUI(){
@@ -1339,29 +1469,47 @@ function initPalette(){
       "start":(p,id)=>{
         if(buttonDisableTimer>0)return;
         if(s.rpos==undefined)return;
-        
-        radialMenu(s.rpos,id,true,0,
-          {
-            name:"-",
-            func:()=>{
-              if(layers.length>1){
+        const colors=[];
+        if(s.colors!=undefined){
+          for(let j=0;j<s.colors.length;j++){
+            colors.push({
+              fillColor:s.colors[j],
+              func:()=>{
+                const color=s.colors[j];
+                const hsl=color.toHsl();
+                colorPicker.h=hsl.h;
+                colorPicker.s=hsl.s;
+                colorPicker.l=hsl.l;
+                colorPicker.palGroup=i;
+                colorPicker.palSlot=j;
                 
+                updateColorPicker();
               }
-            }
-          },
-          {
-            name:"+",
-            func:()=>{
-              
-            }
+            });
           }
-        );
+        }
+        if(colors.length>0){
+          radialMenu(s.rpos,id,true,0,
+            ...colors
+          );
+        }
       }
     }
     
     p.id=ui.add(s);
     
     palette.push(p);
+  }
+}
+function deleteColorGroup(i){
+  const p=palette[i];
+  p.colors=[];
+  const s=ui.find(p.id);
+  if(s!=undefined){
+    for(const cid of s.childs){
+      ui.delete(cid);
+    }
+    s.childs=[];
   }
 }
 function updatePalette(){
@@ -1376,6 +1524,7 @@ function updatePalette(){
     );
     const s=ui.find(p.id);
     if(s!=undefined){
+      s.colors=p.colors;
       s.w=`${paddedSize}px`;
       s.h=s.w;
       s.x=`${pos.x}px`;
@@ -1390,12 +1539,22 @@ function updatePalette(){
       s.rpos=new Vec(pos.x,pos.y);
       const spos=s.getBox(ui);
       const size=pxlessVec(new Vec(s.w,s.h));
-      if(s.childs.length!==p.colors.length){
+      const match=s.childs.every((c,i)=>{
+        const cs=ui.find(c);
+        if(cs!=undefined){
+          const hex=cs.fillColor;
+          return hex===p.colors[i].toHex();
+        }
+        return false;
+      });
+      
+      if((!match)||(s.childs.length!==p.colors.length)){
         if(s.childs.length>0){
           for(const cid of s.childs){
             ui.delete(cid);
           }
         }
+        s.childs=[];
         for(let i=0;i<p.colors.length;i++){
           const color=p.colors[i];
           const sc=new BoxNode();
