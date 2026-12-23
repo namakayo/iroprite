@@ -109,8 +109,7 @@ const palette=[];
 
 let popup=[];
 
-let fpsCounterId;
-let lastFps;
+let lastFps=0;
 let buttonDisableTimer=0;
 let disablePixelChangeTimer=0;
 //unused??
@@ -751,18 +750,7 @@ function updateButtons(){
 function initUI(){
   initBottomBar();
   updateButtons();
-  const fpsCounter=new BoxNode(1,0);
-  fpsCounter.x=`${ui.w}px`;
-  fpsCounter.y=`${dpr}px`;
-  fpsCounter.w="40px";
-  fpsCounter.h="20px";
-  fpsCounter.text="fps";
-  fpsCounter.textSize=10;
-  fpsCounter.align=1;
-  fpsCounter.baseline=-1;
-  fpsCounter.style="normal/textColor:black";
-  ui.add(fpsCounter);
-  fpsCounterId=fpsCounter.id;
+  
   initColorBar();
   updateColorPicker();
   initLayerUI();
@@ -1222,6 +1210,7 @@ function togglePopup(name){
   }
   colorPicker.lastGroup=-1;
   colorPicker.lastSlot=-1;
+  ui.draw();
 }
 
 function initLayerUI(){
@@ -1484,6 +1473,7 @@ function initPalette(){
                 colorPicker.palSlot=j;
                 
                 updateColorPicker();
+                updatePalette();
               }
             });
           }
@@ -1493,6 +1483,11 @@ function initPalette(){
             ...colors
           );
         }
+      },
+      "startend":()=>{
+        colorPicker.palGroup=i;
+        colorPicker.palSlot=Mathk.clamp(colorPicker.palSlot,Math.max(0,palette[i].colors.length-1));
+        updatePalette();
       }
     }
     
@@ -1529,6 +1524,7 @@ function updatePalette(){
       s.h=s.w;
       s.x=`${pos.x}px`;
       s.y=`${pos.y}px`;
+      s.style=`rounded/radius:0.01,textColor:black`;
       const tas=ui.findTouchAreas(s.id);
       for(const ta of tas){
         ta.x=pos.x/ui.w;
@@ -1558,7 +1554,7 @@ function updatePalette(){
         for(let i=0;i<p.colors.length;i++){
           const color=p.colors[i];
           const sc=new BoxNode();
-          sc.w=`${size.x/p.colors.length}px`;
+          sc.w=`${size.x/p.colors.length+dpr/3}px`;
           sc.h=`${size.y}px`;
           sc.x=`${spos.x+i*size.x/p.colors.length}px`;
           sc.y=`${pos.y}px`;
@@ -1567,9 +1563,19 @@ function updatePalette(){
           s.childs.push(ui.add(sc));
         }
       }
-      if(p.colors.length>0){
+      if(p.colors.length>0&&i!==colorPicker.palGroup){
         s.visible=false;
       }else{
+        if(i===colorPicker.palGroup){
+          s.w=`${paddedSize+dpr*2}px`;
+          s.h=s.w;
+          s.text=undefined;
+          s.fillColor=Color.white().toHex();
+        }else{
+          s.fillColor=Color.gray(0.2).toHex();
+          s.text="+";
+        }
+        
         s.visible=true;
       }
     }
@@ -1683,23 +1689,27 @@ function draw(dt){
     if(cache[drawing.currentLayer]){
       Drawv.image(cache[drawing.currentLayer],drawpos,drawsize);
     }
-    changed.forEach((color,stringPos)=>{
+    
+    const toChange=chunkify(changed);
+    for(const stringPos in toChange){
+      const value=toChange[stringPos];
+      const color=value.color;
       const pos=Vec.fromString(stringPos);
       const drawpos=Vec.floor(cam.toScreen(pos));
-      const drawsize=Vec.ceil(Vec.square(cam.zoom));
-      
+      const drawsize=Vec.ceil(Vec.mul(Vec.square(cam.zoom),value.size));
       Draw.fillStyle=getDisplayedPixel(pos,true,color);
       Drawv.fillRect(drawpos,drawsize);
-    });
+    }
   }
   for(let i=drawing.currentLayer+1;i<layers.length;i++){
     drawLayer(i);
   }
-  
-  lastFps??=1000/dt;
-  lastFps=lastFps-((lastFps-1000/dt)*0.2);
-  ui.getById(fpsCounterId).text=`${Math.round(lastFps)} fps`;
-  ui.draw();
+  lastFps=lastFps+((1000/dt)-lastFps)*0.1;
+  Draw.fillStyle="white";
+  Draw.font=`${dpr*5}px Arial`;
+  Draw.textAlign="left";
+  Draw.textBaseline="top";
+  Draw.fillText(`${Math.round(lastFps)} fps`,0,dpr);
 }
 
 async function createBitmap(source,useId=true){
