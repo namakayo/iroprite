@@ -972,6 +972,10 @@ function openPopup(name){
     addButton.onclickFunc=()=>{
       palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot+1,0,colorPickerColor());
       colorPicker.palSlot++;
+      if(colorPicker.palSlot===NaN){
+        colorPicker.palSlot=0;
+      }
+      updateColorPickerUIGroup();
     };
     const deleteButton=Utils.clone(addButton);
     deleteButton.x=`${ui.w/2-sizes.colorSquare/3}px`;
@@ -979,6 +983,7 @@ function openPopup(name){
     deleteButton.onclickFunc=()=>{
       palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot,1);
       colorPicker.palSlot--;
+      updateColorPickerUIGroup();
     };
     const saveButton=Utils.clone(addButton);
     saveButton.x=`${ui.w/2+sizes.colorSquare/3}px`;
@@ -986,6 +991,7 @@ function openPopup(name){
     saveButton.onclickFunc=()=>{
       palette[colorPicker.palGroup].colors[colorPicker.palSlot]=colorPickerColor();
       colorPicker.lastSlot=-1;
+      updateColorPickerUIGroup();
     };
     
     
@@ -1009,6 +1015,8 @@ function openPopup(name){
     cb.z=1;
     ui.addClickBlocker(cb);
   }
+  updateColorPickerUI();
+  updateColorPickerUIGroup(true);
 }
 function colorPickerColor(){
   return Color.rgb(colorPicker.r,colorPicker.g,colorPicker.b);
@@ -1098,8 +1106,8 @@ function updateColorPickerUISlider(){
     }
   }
 }
-function updateColorPickerUIGroup(){
-  if(colorPicker.lastGroup===colorPicker.palGroup&&colorPicker.lastSlot===colorPicker.palSlot)return;
+function updateColorPickerUIGroup(force=false){
+  if((!force)&&colorPicker.lastGroup===colorPicker.palGroup&&colorPicker.lastSlot===colorPicker.palSlot)return;
   const lSlider=ui.find(colorPicker["sliders-l"]);
   if(lSlider==undefined)return;
   const lSliderRect=lSlider.getBox(ui);
@@ -1128,7 +1136,7 @@ function updateColorPickerUIGroup(){
     s.fillColor=c.toHex();
     s.clickable=true;
     s.onclicks={
-      "start":()=>{
+      "startend":()=>{
         if(colorPicker.palSlot===i){
           copySelectedColor();
         }else{
@@ -1141,6 +1149,7 @@ function updateColorPickerUIGroup(){
     ui.add(s);
     popup.push(s);
   }
+  ui.draw();
 }
 function copySelectedColor(){
   const selected=palette[colorPicker.palGroup].colors[colorPicker.palSlot];
@@ -1179,6 +1188,7 @@ function updateColorPickerUIHue(){
     gradient.addColorStop(1,Color.hslToRgb(colorPicker.h,1,0.5).toHex());
     colorSquare.fillColor=gradient;
   }
+  ui.draw();
 }
 function closePopup(){
   for(const p of popup){
@@ -1378,6 +1388,7 @@ function updateLayerUI(){
       b.visible=drawing.currentLayer===i;
     }
   }
+  ui.draw();
 }
 
 function updateLayerInternals(){
