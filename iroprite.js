@@ -990,38 +990,48 @@ function openPopup(name){
     addButton.activeStyle=addButton.style+`,fillColor:${theme.active.toHex()}`;
     addButton.text="add";
     addButton.onclicks={
-      "start":(p,id,_,ta)=>{
-        const rect=ta.node.getBox(ui);
-        radialMenu(new Vec(rect.x+rect.w/2,rect.y+rect.h/2),id,false,0,
-          {
-            name:"add",
-            func:()=>{
-              palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot+1,0,colorPickerColor());
-              colorPicker.palSlot++;
-              if(colorPicker.palSlot===NaN){
-                colorPicker.palSlot=0;
-              }
-              updateColorPickerUIGroup();
-            }
-          },
-          {
-            name:"delete",
-            func:()=>{
-              palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot,1);
-              colorPicker.palSlot--;
-              updateColorPickerUIGroup();
-            }
-          }
-        );
+      "startend":()=>{
+        palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot+1,0,colorPickerColor());
+        colorPicker.palSlot++;
+        if(Number.isNaN(colorPicker.palSlot)){
+          colorPicker.palSlot=0;
+        }
+        updateColorPickerUIGroup();
       }
     };
     
-    const deleteButton=Utils.clone(addButton);
-    deleteButton.x=`${ui.w/2-sizes.colorSquare/3}px`;
-    deleteButton.text="delete";
-    deleteButton.onclicks={
-      "startend":()=>{
-        
+    const moveButton=Utils.clone(addButton);
+    moveButton.x=`${ui.w/2-sizes.colorSquare/3}px`;
+    moveButton.text="move";
+    moveButton.onclicks={
+      "start":(p,id,_,ta)=>{
+        const rect=ta.node.getBox(ui);
+        radialMenu(new Vec(rect.x+rect.w/2,rect.y+rect.h/2),id,true,0,
+          {
+            name:"<-",
+            func:()=>{
+              if(colorPicker.palSlot>0){
+                const p=palette[colorPicker.palGroup].colors;
+                [p[colorPicker.palSlot],p[colorPicker.palSlot-1]]
+                =[p[colorPicker.palSlot-1],p[colorPicker.palSlot]];
+                updateColorPickerUIGroup(true);
+                colorPicker.palSlot--;
+              }
+            }
+          },
+          {
+            name:"->",
+            func:()=>{
+              const p=palette[colorPicker.palGroup].colors;
+              if(colorPicker.palSlot<p.length-1){
+                [p[colorPicker.palSlot],p[colorPicker.palSlot+1]]
+                =[p[colorPicker.palSlot+1],p[colorPicker.palSlot]];
+                updateColorPickerUIGroup(true);
+                colorPicker.palSlot++;
+              }
+            }
+          }
+        );
       }
     };
     const saveButton=Utils.clone(addButton);
@@ -1035,11 +1045,25 @@ function openPopup(name){
       }
     };
     
+    addButton.baseline=1;
+    addButton.h=`${sizes.inputHeight*1.5}px`;
+    const deleteButton=Utils.clone(addButton);
+    deleteButton.baseline=-1;
+    deleteButton.text="delete";
+    deleteButton.onclicks={
+      "startend":()=>{
+        palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot,1);
+        colorPicker.palSlot--;
+        updateColorPickerUIGroup();
+      }
+    };
     
     ui.add(addButton);
     popup.push(addButton);
     ui.add(deleteButton);
     popup.push(deleteButton);
+    ui.add(moveButton);
+    popup.push(moveButton);
     ui.add(saveButton);
     popup.push(saveButton);
     
@@ -1155,7 +1179,7 @@ function updateColorPickerUIGroup(force=false){
   colorPicker.lastGroup=colorPicker.palGroup;
   colorPicker.lastSlot=colorPicker.palSlot;
   const colors=palette[colorPicker.palGroup].colors;
-  const origin=new Vec(ui.w/2-sizes.colorSquare/1.5,lSliderRect.y+sizes.inputHeight*4.5);
+  const origin=new Vec(ui.w/2-sizes.colorSquare/1.5,lSliderRect.y+sizes.inputHeight*5);
   const width=(ui.w/2+sizes.colorSquare/1.5)-origin.x;
   for(const c of colorGroupUI){
     ui.delete(c.id);
@@ -1497,10 +1521,6 @@ function deleteLayer(i){
   }
   updateLayerInternals();
   updateLayerUI();
-}
-
-function pushPalette(){
-  
 }
 function initPalette(){
   const size=sizes.bottomBar/2-sizes.paletteSliderHeight;
