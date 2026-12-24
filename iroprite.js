@@ -416,7 +416,13 @@ pointer.move=(p,id,d)=>{
   }
   if(paletteSliderTouch!=undefined){
     if(paletteSliderTouch===id){
-      paletteSliderScroll=paletteSliderScrollStart-(paletteSliderTouchStart-p.x);
+      const size=sizes.bottomBar/2-sizes.paletteSliderHeight;
+      const padding=dpr*2;
+      const paddedSize=size-padding;
+      const gap=((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1;
+      const count=palette.length/2+1;
+      paletteSliderScroll=Mathk.clamp(paletteSliderScrollStart-(paletteSliderTouchStart-p.x),
+      -(count-gap)*size,0);
       updatePalette();
     }
   }
@@ -1562,7 +1568,7 @@ function initPalette(){
           }
         }
         if(colors.length>0){
-          radialMenu(s.rpos,id,true,0,
+          radialMenu(s.rpos,id,false,-Math.PI/2,
             ...colors
           );
         }

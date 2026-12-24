@@ -2,7 +2,7 @@
 
 [Original ver.](https://namakayo.github.io/iroprite/)
 
-[Optimized AI ver.](https://namakayo.github.io/iropritevb/)
+[Fast ver.](https://namakayo.github.io/iroprite-fast/)
 
 Web-based spriting software for mobile device that runs on my own custom JavaScript framework (Kita).
 
@@ -14,7 +14,7 @@ Any sprites made with Iroprite is yours and you are free to use, modify, share, 
 
 This is the original version of the project which is 100% purely human-written...which is honestly laggy.
 
-You can also check (and is recommended) to use [namakayo/iropritevb](https://github.com/namakayo/iropritevb) instead, it is the vibecoded & more optimized version.
+You can also check (and is recommended) to use [namakayo/iroprite-fast](https://github.com/namakayo/iroprite-fast) instead, it is the vibecoded & more optimized version.
 
 *The AI version is vibecoded with the original as template purely for optimization.*
 
