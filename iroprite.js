@@ -11,7 +11,8 @@ const ClickBlocker=K.ClickBlocker;
 const Mathk=K.Mathk;
 
 //setup
-const screenRatio=9/16;
+const screenRatio=window.innerWidth/window.innerHeight;
+
 const canv=document.createElement("canvas");
 canv.width=window.innerWidth;
 canv.height=canv.width/screenRatio;
@@ -106,6 +107,12 @@ const colorPicker={
   lastSlot:-1
 }
 const palette=[];
+let paletteSlider;
+let paletteSliderTouch=undefined;
+let paletteSliderScroll=0;
+let paletteSliderTouchStart=0;
+let paletteSliderScrollStart=0;
+let paletteBlocker=false;
 
 let popup=[];
 
@@ -119,6 +126,8 @@ let doubleClickTimer={
 const doubleClickThreshold=300;
 let colorGroupUI=[];
 
+let bottomBarId;
+
 const dpr=window.devicePixelRatio;
 const sizes={
   bottomBar:30*dpr,
@@ -127,7 +136,8 @@ const sizes={
   colorSliderWidth:10*dpr,
   radialMenuDistanceLimitMin:10*dpr,
   radialMenuDistanceLimitMax:80*dpr,
-  inputHeight:8*dpr
+  inputHeight:8*dpr,
+  paletteSliderHeight:3*dpr
 }
 const theme={
   hover:Color.rgb(1,0,0),
@@ -404,6 +414,12 @@ pointer.move=(p,id,d)=>{
       rMenu.limitCircle.visible=Vec.dst(p,pos)>sizes.radialMenuDistanceLimitMax;
     }
   }
+  if(paletteSliderTouch!=undefined){
+    if(paletteSliderTouch===id){
+      paletteSliderScroll=paletteSliderScrollStart-(paletteSliderTouchStart-p.x);
+      updatePalette();
+    }
+  }
 }
 pointer.end=(p,id)=>{
   if(mode.main==="eyedropper"&&worldTouches.size==1&&worldTouches.has(id)){
@@ -461,6 +477,12 @@ pointer.end=(p,id)=>{
       }
     }
   }
+  if(paletteSliderTouch!=undefined){
+    if(paletteSliderTouch===id){
+      paletteSliderTouch=undefined;
+      paletteSliderScrollStart=paletteSliderScroll;
+    }
+  }
 }
 
 const ui=new LegacyUI(uidrawer,uipointer);
@@ -490,6 +512,7 @@ function radialMenu(pos,id,half=false,offset=0,...menus){
     sector.text=m.name;
     sector.color=m.fillColor;
     sector.fillColor=sector.color==undefined?"white":sector.color.toHex();
+    sector.z=4;
     
     ui.add(sector);
     rMenu.menus.push(sector);
@@ -649,8 +672,8 @@ function initBottomBar(){
   bbar.w=1;
   bbar.h=`${sizes.bottomBar}px`;
   bbar.style=`normal/fillColor:${Color.rgb(0,0,0).toHex()}`;
-  bbar.z=-1;
-  ui.add(bbar);
+  bbar.z=-2;
+  bottomBarId=ui.add(bbar);
   let buttonCount=0;
   function newButton(button){
     const size=sizes.bottomBar/2;
@@ -758,6 +781,8 @@ function initUI(){
   
   initPalette();
   updatePalette();
+  
+  initPaletteBlocker();
 }
 initUI();
 function openPopup(name){
@@ -965,33 +990,49 @@ function openPopup(name){
     addButton.activeStyle=addButton.style+`,fillColor:${theme.active.toHex()}`;
     addButton.text="add";
     addButton.onclicks={
-      "startend":(p,id,_,ta)=>{
-        ta.node.onclickFunc();
+      "start":(p,id,_,ta)=>{
+        const rect=ta.node.getBox(ui);
+        radialMenu(new Vec(rect.x+rect.w/2,rect.y+rect.h/2),id,false,0,
+          {
+            name:"add",
+            func:()=>{
+              palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot+1,0,colorPickerColor());
+              colorPicker.palSlot++;
+              if(colorPicker.palSlot===NaN){
+                colorPicker.palSlot=0;
+              }
+              updateColorPickerUIGroup();
+            }
+          },
+          {
+            name:"delete",
+            func:()=>{
+              palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot,1);
+              colorPicker.palSlot--;
+              updateColorPickerUIGroup();
+            }
+          }
+        );
       }
     };
-    addButton.onclickFunc=()=>{
-      palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot+1,0,colorPickerColor());
-      colorPicker.palSlot++;
-      if(colorPicker.palSlot===NaN){
-        colorPicker.palSlot=0;
-      }
-      updateColorPickerUIGroup();
-    };
+    
     const deleteButton=Utils.clone(addButton);
     deleteButton.x=`${ui.w/2-sizes.colorSquare/3}px`;
     deleteButton.text="delete";
-    deleteButton.onclickFunc=()=>{
-      palette[colorPicker.palGroup].colors.splice(colorPicker.palSlot,1);
-      colorPicker.palSlot--;
-      updateColorPickerUIGroup();
+    deleteButton.onclicks={
+      "startend":()=>{
+        
+      }
     };
     const saveButton=Utils.clone(addButton);
     saveButton.x=`${ui.w/2+sizes.colorSquare/3}px`;
     saveButton.text="save";
-    saveButton.onclickFunc=()=>{
-      palette[colorPicker.palGroup].colors[colorPicker.palSlot]=colorPickerColor();
-      colorPicker.lastSlot=-1;
-      updateColorPickerUIGroup();
+    saveButton.onclicks={
+      "startend":()=>{
+        palette[colorPicker.palGroup].colors[colorPicker.palSlot]=colorPickerColor();
+        colorPicker.lastSlot=-1;
+        updateColorPickerUIGroup();
+      }
     };
     
     
@@ -1159,6 +1200,7 @@ function copySelectedColor(){
   colorPicker.l=hsl.l;
   updateColorPicker();
   updateColorPickerUI();
+  updateColorPickerUIHue();
 }
 function updateColorPickerUIHue(){
   if(colorPicker.huePointer==undefined){
@@ -1188,7 +1230,6 @@ function updateColorPickerUIHue(){
     gradient.addColorStop(1,Color.hslToRgb(colorPicker.h,1,0.5).toHex());
     colorSquare.fillColor=gradient;
   }
-  ui.draw();
 }
 function closePopup(){
   for(const p of popup){
@@ -1198,6 +1239,8 @@ function closePopup(){
   if(colorPicker.huePointer!=undefined)colorPicker.huePointer.style="none";
   
   ui.clearClickBlocker();
+  paletteBlocker=false;
+  initPaletteBlocker();
   popup=[];
   mode.popup=null;
   buttonDisableTimer=150;
@@ -1457,7 +1500,11 @@ function deleteLayer(i){
 }
 
 function initPalette(){
-  for(let i=0;i<8;i++){
+  const size=sizes.bottomBar/2-sizes.paletteSliderHeight;
+  const padding=dpr*2;
+  const paddedSize=size-padding;
+  const gap=((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1;
+  for(let i=0;i<gap*2;i++){
     const p={
       id:undefined,
       colors:[]
@@ -1465,6 +1512,7 @@ function initPalette(){
     const s=new BoxNode();
     s.childs=[];
     s.clickable=true;
+    s.clickableZ=-1;
     s.onclicks={
       "start":(p,id)=>{
         if(buttonDisableTimer>0)return;
@@ -1506,6 +1554,31 @@ function initPalette(){
     
     palette.push(p);
   }
+  const slider=new BoxNode();
+  slider.clickable=true;
+  slider.clickableZ=1;
+  slider.onclicks={
+    "start":(p,id)=>{
+      paletteSliderTouch=id;
+      paletteSliderTouchStart=p.x;
+    }
+  }
+  paletteSlider=ui.add(slider);
+  
+  const bottomBar=ui.find(bottomBarId);
+  if(bottomBar!=undefined){
+    const blackRectLeft=Utils.clone(bottomBar);
+    blackRectLeft.w=`${sizes.bottomBar*1.5}px`;
+    blackRectLeft.z=-0.5;
+    ui.add(blackRectLeft);
+    
+    const blackRectRight=Utils.clone(bottomBar);
+    blackRectRight.w=`${sizes.bottomBar*0.5}px`;
+    blackRectRight.align=1;
+    blackRectRight.x=1;
+    blackRectRight.z=-0.5;
+    ui.add(blackRectRight);
+  }
 }
 function deleteColorGroup(i){
   const p=palette[i];
@@ -1518,24 +1591,71 @@ function deleteColorGroup(i){
     s.childs=[];
   }
 }
+function initPaletteBlocker(){
+  if(paletteBlocker)return;
+  paletteBlocker=true;
+  const bottomBar=ui.find(bottomBarId);
+  if(bottomBar!=undefined){
+    const blockerLeft=new ClickBlocker();
+    blockerLeft.w=sizes.bottomBar*1.5/ui.w;
+    blockerLeft.h=sizes.bottomBar/ui.h
+    blockerLeft.align=-1;
+    blockerLeft.baseline=1;
+    blockerLeft.x=0;
+    blockerLeft.y=1;
+    blockerLeft.z=-0.5;
+    ui.addClickBlocker(blockerLeft);
+    
+    const blockerRight=new ClickBlocker();
+    blockerRight.w=sizes.bottomBar*0.5/ui.w;
+    blockerRight.h=sizes.bottomBar/ui.h
+    blockerRight.align=1;
+    blockerRight.baseline=1;
+    blockerRight.x=1;
+    blockerRight.y=1;
+    blockerRight.z=-0.5;
+    ui.addClickBlocker(blockerRight);
+  }
+}
 function updatePalette(){
-  const size=sizes.bottomBar/2;
+  const size=sizes.bottomBar/2-sizes.paletteSliderHeight;
   const padding=dpr*2;
   const paddedSize=size-padding;
+  const gap=((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1;
   for(let i=0;i<palette.length;i++){
     const p=palette[i];
     const pos=new Vec(
-      Math.floor(i/2)*size+size*3.5,
-      ui.h-(i%2===0?1.5:0.5)*size
+      Math.floor(i/2)*size+size/2+sizes.bottomBar*1.5+paletteSliderScroll,
+      ui.h-(i%2===0?1.5:0.5)*size-sizes.paletteSliderHeight*2
     );
+    if(pos.x<sizes.bottomBar*1.5-size/2){
+      const count=Math.floor(-(pos.x-sizes.bottomBar*1.5+size/2)/(gap*size));
+      pos.x=pos.x+gap*size*(count+1);
+    }
     const s=ui.find(p.id);
+    const shouldDraw=
+    pos.x>sizes.bottomBar*1.5-size
+    &&
+    pos.x<ui.w-sizes.bottomBar*0.5+size;
     if(s!=undefined){
+      s.visible=shouldDraw;
+      if(s.childs.length>0){
+        for(const cid of s.childs){
+          const c=ui.find(cid);
+          if(c!=undefined){
+            c.visible=shouldDraw;
+          }
+        }
+      }
+    }
+    if(s!=undefined&&shouldDraw){
       s.colors=p.colors;
       s.w=`${paddedSize}px`;
       s.h=s.w;
       s.x=`${pos.x}px`;
       s.y=`${pos.y}px`;
       s.style=`rounded/radius:0.01,textColor:black`;
+      s.z=-1;
       const tas=ui.findTouchAreas(s.id);
       for(const ta of tas){
         ta.x=pos.x/ui.w;
@@ -1586,10 +1706,50 @@ function updatePalette(){
           s.fillColor=Color.gray(0.2).toHex();
           s.text="+";
         }
-        
         s.visible=true;
       }
+      if(s.childs.length>0){
+        for(let i=0;i<s.childs.length;i++){
+          const cid=s.childs[i];
+          const sc=ui.find(cid);
+          if(sc!=undefined){
+            sc.w=`${size.x/p.colors.length+dpr/3}px`;
+            sc.h=`${size.y}px`;
+            sc.x=`${spos.x+i*size.x/p.colors.length}px`;
+            sc.y=`${pos.y}px`;
+            sc.z=-1+0.1;
+          }
+        }
+      }
     }
+  }
+  const slider=ui.find(paletteSlider);
+  if(slider!=undefined){
+    const pos=new Vec(
+      sizes.bottomBar*1.5+paletteSliderScroll,
+      ui.h-sizes.paletteSliderHeight
+    );
+    const sliderWidth=ui.w*2;
+    const sliderHeight=sizes.paletteSliderHeight+dpr;
+    slider.w=`${sliderWidth}px`;
+    slider.h=`${sliderHeight}px`;
+    slider.x=`${pos.x}px`;
+    slider.y=`${pos.y}px`;
+    slider.align=-1;
+    slider.text="";
+    slider.z=-1;
+    //mysterious magic number (5)
+    for(let i=0;i<sliderWidth/5;i++){
+      slider.text+="| ";
+    }
+    slider.style="normal/textColor:black";
+    const rect=slider.getBox(ui);
+    ui.findTouchAreas(paletteSlider).forEach(ta=>{
+      ta.x=(rect.x+rect.w/2)/ui.w;
+      ta.y=(rect.y+rect.h/2)/ui.h;
+      ta.w=rect.w/ui.w;
+      ta.h=rect.h/ui.h;
+    });
   }
 }
 
@@ -1720,7 +1880,16 @@ function draw(dt){
   Draw.font=`${dpr*5}px Arial`;
   Draw.textAlign="left";
   Draw.textBaseline="top";
+  Draw.strokeStyle="black";
+  Draw.lineWidth=dpr;
+  Draw.strokeText(`${Math.round(lastFps)} fps`,0,dpr);
   Draw.fillText(`${Math.round(lastFps)} fps`,0,dpr);
+  
+  Draw.textAlign="right";
+  const ver="iroprite 1.0";
+  Draw.fillStyle=Color.rgba(1,1,1,0.5).toHex();
+  Draw.font=`${dpr*3}px Arial`;
+  Draw.fillText(ver,ui.w,dpr);
 }
 
 async function createBitmap(source,useId=true){
@@ -1864,6 +2033,7 @@ const raf=new K.Raf((dt,t)=>{
   if(mode.popup==="color"){
     updateColorPickerUI();
     updateColorPickerUIHue();
+    
     function changeColor(p){
       const colorSquare=ui.find(colorPicker.id);
       if(colorSquare==undefined)return;

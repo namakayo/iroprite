@@ -8,7 +8,11 @@ import {Color} from "../graphics/color.js";
 //LegacyUI class for HTML canvas based UI
 
 //Old, badly coded UI
-//kept for this project
+//Kept for this project
+
+//Please always use px positioning for node and 0-1 positioning
+//for touch area or click blocker if possible
+//There may be bugs if you dont
 
 //Position is in range of 0 to 1 (left-right/top-bottom)
 //"raw" methods means it returns and uses the 0 to 1 coordinate. The regular one returns in px
