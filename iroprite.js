@@ -1499,6 +1499,9 @@ function deleteLayer(i){
   updateLayerUI();
 }
 
+function pushPalette(){
+  
+}
 function initPalette(){
   const size=sizes.bottomBar/2-sizes.paletteSliderHeight;
   const padding=dpr*2;
@@ -1513,6 +1516,7 @@ function initPalette(){
     s.childs=[];
     s.clickable=true;
     s.clickableZ=-1;
+    s.i=i;
     s.onclicks={
       "start":(p,id)=>{
         if(buttonDisableTimer>0)return;
@@ -1528,7 +1532,7 @@ function initPalette(){
                 colorPicker.h=hsl.h;
                 colorPicker.s=hsl.s;
                 colorPicker.l=hsl.l;
-                colorPicker.palGroup=i;
+                colorPicker.palGroup=s.i;
                 colorPicker.palSlot=j;
                 
                 updateColorPicker();
@@ -1544,7 +1548,7 @@ function initPalette(){
         }
       },
       "startend":()=>{
-        colorPicker.palGroup=i;
+        colorPicker.palGroup=s.i;
         colorPicker.palSlot=Mathk.clamp(colorPicker.palSlot,Math.max(0,palette[i].colors.length-1));
         updatePalette();
       }
@@ -1552,6 +1556,14 @@ function initPalette(){
     
     p.id=ui.add(s);
     
+    palette.push(p);
+  }
+  for(let i=0;i<20;i++){
+    const p={
+      id:undefined,
+      colors:[]
+    };
+    p.id=palette[i%(gap*2)].id;
     palette.push(p);
   }
   const slider=new BoxNode();
@@ -1622,33 +1634,25 @@ function updatePalette(){
   const padding=dpr*2;
   const paddedSize=size-padding;
   const gap=((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1;
-  for(let i=0;i<palette.length;i++){
-    const p=palette[i];
+  for(let i=0;i<gap*2;i++){
     const pos=new Vec(
       Math.floor(i/2)*size+size/2+sizes.bottomBar*1.5+paletteSliderScroll,
       ui.h-(i%2===0?1.5:0.5)*size-sizes.paletteSliderHeight*2
     );
+    const count=Math.floor(-(pos.x-sizes.bottomBar*1.5+size/2)/(gap*size))+1;
     if(pos.x<sizes.bottomBar*1.5-size/2){
-      const count=Math.floor(-(pos.x-sizes.bottomBar*1.5+size/2)/(gap*size));
-      pos.x=pos.x+gap*size*(count+1);
+      pos.x=pos.x+gap*size*count;
     }
+    const ii=i+count*gap*2;
+    let p=palette[ii];
+    
+    if(p==undefined){
+      continue;
+    }
+    
     const s=ui.find(p.id);
-    const shouldDraw=
-    pos.x>sizes.bottomBar*1.5-size
-    &&
-    pos.x<ui.w-sizes.bottomBar*0.5+size;
+    
     if(s!=undefined){
-      s.visible=shouldDraw;
-      if(s.childs.length>0){
-        for(const cid of s.childs){
-          const c=ui.find(cid);
-          if(c!=undefined){
-            c.visible=shouldDraw;
-          }
-        }
-      }
-    }
-    if(s!=undefined&&shouldDraw){
       s.colors=p.colors;
       s.w=`${paddedSize}px`;
       s.h=s.w;
@@ -1656,6 +1660,7 @@ function updatePalette(){
       s.y=`${pos.y}px`;
       s.style=`rounded/radius:0.01,textColor:black`;
       s.z=-1;
+      s.i=ii;
       const tas=ui.findTouchAreas(s.id);
       for(const ta of tas){
         ta.x=pos.x/ui.w;
@@ -1666,14 +1671,17 @@ function updatePalette(){
       s.rpos=new Vec(pos.x,pos.y);
       const spos=s.getBox(ui);
       const size=pxlessVec(new Vec(s.w,s.h));
-      const match=s.childs.every((c,i)=>{
-        const cs=ui.find(c);
-        if(cs!=undefined){
-          const hex=cs.fillColor;
-          return hex===p.colors[i].toHex();
-        }
-        return false;
-      });
+      let match=false;
+      if(p.colors.length>0){
+        match=s.childs.every((c,ii)=>{
+          const cs=ui.find(c);
+          if(cs!=undefined){
+            const hex=cs.fillColor;
+            return hex===p.colors[ii].toHex();
+          }
+          return false;
+        });
+      }
       
       if((!match)||(s.childs.length!==p.colors.length)){
         if(s.childs.length>0){
@@ -1694,10 +1702,10 @@ function updatePalette(){
           s.childs.push(ui.add(sc));
         }
       }
-      if(p.colors.length>0&&i!==colorPicker.palGroup){
+      if(p.colors.length>0&&ii!==colorPicker.palGroup){
         s.visible=false;
       }else{
-        if(i===colorPicker.palGroup){
+        if(ii===colorPicker.palGroup){
           s.w=`${paddedSize+dpr*2}px`;
           s.h=s.w;
           s.text=undefined;
@@ -1730,7 +1738,7 @@ function updatePalette(){
       ui.h-sizes.paletteSliderHeight
     );
     const sliderWidth=ui.w*2;
-    const sliderHeight=sizes.paletteSliderHeight+dpr;
+    const sliderHeight=sizes.paletteSliderHeight+padding;
     slider.w=`${sliderWidth}px`;
     slider.h=`${sliderHeight}px`;
     slider.x=`${pos.x}px`;
