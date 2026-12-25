@@ -88,8 +88,10 @@ cam.zoom=1;
 
 const mode={
   main:"view",
+  popup:null,
+  
   fillErase:false,
-  popup:null
+  fillReplace:false
 }
 const colorPicker={
   r:0,
@@ -132,7 +134,7 @@ let bottomBarId;
 
 let selectFrom;
 let selectTo;
-let selectButtons={};
+
 let selectClipboard;
 let selectPasting=false;
 let selectDragFrom;
@@ -140,6 +142,8 @@ let selectFromFrom;
 let selectToFrom;
 let selectDragType;
 let selectUndraggableDelay=0;
+
+let sideButtons={};
 
 const dpr=window.devicePixelRatio;
 const sizes={
@@ -246,7 +250,7 @@ function fillBucket(p){
     changePixel(pos,color);
   }
 }
-function fillReplace(p){
+function replaceBucket(p){
   isDrawing=true;
   const color=mode.fillErase?undefined:colorPickerColor();
   const originPos=Vec.floor(p);
@@ -370,10 +374,11 @@ pointer.start=(p,id)=>{
     eraser(cam.toWorld(p));
   }
   if(mode.main==="fill"&&worldTouches.size==1&&worldTouches.has(id)){
-    fillBucket(cam.toWorld(p));
-  }
-  if(mode.main==="fillReplace"&&worldTouches.size==1&&worldTouches.has(id)){
-    fillReplace(cam.toWorld(p));
+    if(!mode.fillReplace){
+      fillBucket(cam.toWorld(p));
+    }else{
+      replaceBucket(cam.toWorld(p));
+    }
   }
   if(mode.main==="select"&&worldTouches.size==1&&worldTouches.has(id)){
     if(!selectPasting){
@@ -702,41 +707,10 @@ const buttonPresets=[
     }
   },
   {
-    type:"radial",
+    type:"main",
     name:"fill",
-    indicate:["fill","fillReplace"],
-    
-    radial:(p,id,pos)=>{
-      radialMenu(pos,id,false,0,
-        {
-          name:"fill",
-          func:()=>{
-            switchMainMode("fill");
-            mode.fillErase=false;
-          }
-        },
-        {
-          name:"replace",
-          func:()=>{
-            switchMainMode("fillReplace");
-            mode.fillErase=false;
-          }
-        },
-        {
-          name:"replace erase",
-          func:()=>{
-            switchMainMode("fillReplace");
-            mode.fillErase=true;
-          }
-        },
-        {
-          name:"fill erase",
-          func:()=>{
-            switchMainMode("fill");
-            mode.fillErase=true;
-          }
-        }
-      );
+    func:()=>{
+      switchMainMode("fill");
     }
   },
   {
@@ -816,11 +790,13 @@ function switchMainMode(to){
     if(selectPasting){
       return;
     }
-    removeSelectButtons();
+  }
+  if(Object.keys(sideButtons).length>0){
+    removeSideButtons();
   }
   mode.main=to;
-  if(to==="select"){
-    initSelectButtons();
+  if(to==="select"||to==="fill"){
+    initSideButtons(to);
   }
 }
 const buttons=[]
@@ -1012,8 +988,8 @@ function pasteSelection(){
   const rect=getPixelsBox(selectClipboard);
   selectFrom=rect.min;
   selectTo=Vec.add(rect.max,Vec.square(1));
-  removeSelectButtons();
-  initSelectButtons();
+  removeSideButtons();
+  initSideButtons("selectPasting");
 }
 function getToPaste(){
   const rect=getPixelsBox(selectClipboard);
@@ -1055,18 +1031,18 @@ function pasteSelectionConfirm(){
   layersRedo[drawing.currentLayer]=[];
   tryCache();
   selectPasting=false;
-  removeSelectButtons();
-  initSelectButtons();
+  removeSideButtons();
+  initSideButtons("select");
 }
 function pasteSelectionCancel(){
   selectPasting=false;
-  removeSelectButtons();
-  initSelectButtons();
+  removeSideButtons();
+  initSideButtons("select");
 }
-function initSelectButtons(){
-  if(Object.keys(selectButtons).length===0){
+function initSideButtons(type){
+  if(Object.keys(sideButtons).length===0){
     let buttons;
-    if(!selectPasting){
+    if(type==="select"){
       buttons=[
         {
           name:"paste",
@@ -1089,7 +1065,7 @@ function initSelectButtons(){
           }
         }
       ]
-    }else{
+    }else if(type==="selectPasting"){
       buttons=[
         {
           name:"confirm",
@@ -1101,6 +1077,23 @@ function initSelectButtons(){
           name:"cancel",
           func:()=>{
             pasteSelectionCancel();
+          }
+        }
+      ]
+    }else if(type==="fill"){
+      buttons=[
+        {
+          name:"replace",
+          indicate:"fillReplace",
+          func:()=>{
+            mode.fillReplace=!mode.fillReplace;
+          }
+        },
+        {
+          name:"erase",
+          indicate:"fillErase",
+          func:()=>{
+            mode.fillErase=!mode.fillErase;
           }
         }
       ]
@@ -1130,9 +1123,23 @@ function initSelectButtons(){
           if(buttonDisableTimer>0)return;
           if(button.func==undefined)return;
           button.func(p,id);
+          if(button.indicate!=undefined){
+            if(mode[button.indicate]){
+              b.active=true;
+            }else{
+              b.active=false;
+            }
+          }
         }
       };
-      selectButtons[button.name]=ui.add(b);
+      if(button.indicate!=undefined){
+        if(mode[button.indicate]){
+          b.active=true;
+        }else{
+          b.active=false;
+        }
+      }
+      sideButtons[button.name]=ui.add(b);
       buttonCount++;
     }
     for(const b of buttons){
@@ -1140,11 +1147,11 @@ function initSelectButtons(){
     }
   }
 }
-function removeSelectButtons(){
-  for(const bid in selectButtons){
-    ui.delete(selectButtons[bid]);
+function removeSideButtons(){
+  for(const bid in sideButtons){
+    ui.delete(sideButtons[bid]);
   }
-  selectButtons={};
+  sideButtons={};
 }
 
 function initUI(){
