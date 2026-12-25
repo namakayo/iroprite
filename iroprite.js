@@ -107,6 +107,8 @@ const colorPicker={
   lastSlot:-1
 }
 const palette=[];
+const paletteData=JSON.parse(localStorage.getItem("palette"));
+
 let paletteSlider;
 let paletteSliderTouch=undefined;
 let paletteSliderScroll=0;
@@ -127,6 +129,10 @@ const doubleClickThreshold=300;
 let colorGroupUI=[];
 
 let bottomBarId;
+
+let selectFrom;
+let selectTo;
+let selectButtons={};
 
 const dpr=window.devicePixelRatio;
 const sizes={
@@ -282,7 +288,12 @@ pointer.start=(p,id)=>{
   if(mode.popup==null){
     for(const [k,t] of pointer.touches){
       if(!(worldTouches.has(id))&&t.y<canv.height-sizes.bottomBar-sizes.layerBar){
-        worldTouches.set(id,p);
+        const intersectButton=!ui.touchAreas.every((ta)=>{
+          return !K.UIUtils.inside(K.UIUtils.toWorld(p,ui),ta);
+        });
+        if(!intersectButton){
+          worldTouches.set(id,p);
+        }
       }
     }
   }
@@ -314,6 +325,9 @@ pointer.start=(p,id)=>{
   }
   if(mode.main==="fillReplace"&&worldTouches.size==1&&worldTouches.has(id)){
     fillReplace(cam.toWorld(p));
+  }
+  if(mode.main==="select"&&worldTouches.size==1&&worldTouches.has(id)){
+    selectFrom=Vec.floor(cam.toWorld(p));
   }
 }
 pointer.move=(p,id,d)=>{
@@ -355,6 +369,9 @@ pointer.move=(p,id,d)=>{
   }
   if(mode.main==="eraser"&&worldTouches.size==1&&worldTouches.has(id)){
     eraser(cam.toWorld(p),cam.toWorld(Vec.add(p,d)));
+  }
+  if(mode.main==="select"&&worldTouches.size==1&&worldTouches.has(id)){
+    selectTo=Vec.floor(cam.toWorld(p));
   }
   if(rMenu.id!=undefined){
     if(rMenu.id===id){
@@ -440,8 +457,28 @@ pointer.end=(p,id)=>{
       colorPicker.l=hsl.l;
       updateColorPicker();
       
+      let foundPalette=false;
+      for(let i=0;i<palette.length;i++){
+        const p=palette[i];
+        if(p.colors.length<=0)continue;
+        for(let j=0;j<p.colors.length;j++){
+          const c=p.colors[j];
+          
+          if(sameColor(c,colorPickerColor())){
+            foundPalette=true;
+            colorPicker.palGroup=i;
+            colorPicker.palSlot=j;
+            break;
+          }
+        }
+        if(foundPalette){
+          break;
+        }
+      }
+      
       mode.main=mode.before??mode.main;
       updateButtons();
+      updatePalette();
     }
   }
   for(const [k,t] of pointer.touches){
@@ -541,43 +578,11 @@ function radialMenu(pos,id,half=false,offset=0,...menus){
 }
 const buttonPresets=[
   {
-    type:"radial",
-    name:"undoredo",
-    radial:(p,id,pos)=>{
-      radialMenu(pos,id,true,Math.PI/2,
-        {
-          name:"undo",
-          func:()=>{
-            const undo=layersHistory[drawing.currentLayer].pop();
-            if(undo==undefined)return;
-            changed=new Map(undo);
-            cacheChanged=new Map(undo);
-            const redo=new Map();
-            for(const [stringPos] of undo){
-              redo.set(stringPos,layers[drawing.currentLayer].get(stringPos));
-            }
-            layersRedo[drawing.currentLayer].push(redo);
-            changePixels();
-            tryCache();
-          }
-        },
-        {
-          name:"redo",
-          func:()=>{
-            const redo=layersRedo[drawing.currentLayer].pop();
-            if(redo==undefined)return;
-            changed=new Map(redo);
-            cacheChanged=new Map(redo);
-            const undo=new Map();
-            for(const [stringPos] of redo){
-              undo.set(stringPos,layers[drawing.currentLayer].get(stringPos));
-            }
-            layersHistory[drawing.currentLayer].push(undo);
-            changePixels();
-            tryCache();
-          }
-        }
-      );
+    type:"main",
+    name:"select",
+    func:()=>{
+      switchMainMode("select");
+      initSelectButtons();
     }
   },
   {
@@ -591,14 +596,14 @@ const buttonPresets=[
     type:"main",
     name:"brush",
     func:()=>{
-      mode.main="brush";
+      switchMainMode("brush");
     }
   },
   {
     type:"main",
     name:"eraser",
     func:()=>{
-      mode.main="eraser";
+      switchMainMode("eraser");
     }
   },
   {
@@ -611,28 +616,28 @@ const buttonPresets=[
         {
           name:"fill",
           func:()=>{
-            mode.main="fill";
+            switchMainMode("fill");
             mode.fillErase=false;
           }
         },
         {
           name:"replace",
           func:()=>{
-            mode.main="fillReplace";
+            switchMainMode("fillReplace");
             mode.fillErase=false;
           }
         },
         {
           name:"replace erase",
           func:()=>{
-            mode.main="fillReplace";
+            switchMainMode("fillReplace");
             mode.fillErase=true;
           }
         },
         {
           name:"fill erase",
           func:()=>{
-            mode.main="fill";
+            switchMainMode("fill");
             mode.fillErase=true;
           }
         }
@@ -649,7 +654,7 @@ const buttonPresets=[
         {
           name:"eyedropper",
           func:()=>{
-            mode.main="eyedropper";
+            switchMainMode("eyedropper");
           }
         }
       );
@@ -659,7 +664,7 @@ const buttonPresets=[
     type:"main",
     name:"view",
     func:()=>{
-      mode.main="view";
+      switchMainMode("view");
     }
   },
   {
@@ -668,8 +673,54 @@ const buttonPresets=[
     func:()=>{
       togglePopup("settings");
     }
+  },
+  {
+    type:"radial",
+    name:"undoredo",
+    radial:(p,id,pos)=>{
+      radialMenu(pos,id,true,-Math.PI/2,
+        {
+          name:"redo",
+          func:()=>{
+            const redo=layersRedo[drawing.currentLayer].pop();
+            if(redo==undefined)return;
+            changed=new Map(redo);
+            cacheChanged=new Map(redo);
+            const undo=new Map();
+            for(const [stringPos] of redo){
+              undo.set(stringPos,layers[drawing.currentLayer].get(stringPos));
+            }
+            layersHistory[drawing.currentLayer].push(undo);
+            changePixels();
+            tryCache();
+          }
+        },
+        {
+          name:"undo",
+          func:()=>{
+            const undo=layersHistory[drawing.currentLayer].pop();
+            if(undo==undefined)return;
+            changed=new Map(undo);
+            cacheChanged=new Map(undo);
+            const redo=new Map();
+            for(const [stringPos] of undo){
+              redo.set(stringPos,layers[drawing.currentLayer].get(stringPos));
+            }
+            layersRedo[drawing.currentLayer].push(redo);
+            changePixels();
+            tryCache();
+          }
+        }
+      );
+    }
   }
 ];
+function switchMainMode(to){
+  if(mode.main==="select"){
+    removeSelectButtons();
+  }
+  mode.main=to;
+}
 const buttons=[]
 function initBottomBar(){
   const bbar=new BoxNode(0,1);
@@ -687,7 +738,12 @@ function initBottomBar(){
     const pos=new Vec(Math.floor(buttonCount/2),buttonCount%2===0?1:0);
     const bPos=new Vec(pos.x*size+size/2,canv.height-pos.y*size-size/2);
     if(buttonCount>=6){
-      bPos.x=ui.w-size/2;
+      if(buttonCount>=8){
+        bPos.x=ui.w-size/2;
+        bPos.y=ui.h-sizes.bottomBar-sizes.layerBar-size/2;
+      }else{
+        bPos.x=ui.w-size/2;
+      }
     }
     const b=new BoxNode(
       `${bPos.x}px`,
@@ -775,6 +831,57 @@ function updateButtons(){
       }
     }
   }
+}
+function initSelectButtons(){
+  if(Object.keys(selectButtons).length===0){
+    const buttons=[
+      {
+        name:"copy",
+        func:()=>{
+          console.log("h");
+        }
+      }
+    ]
+    let buttonCount=0;
+    function newButton(button){
+      const size=sizes.bottomBar/2;
+      const padding=dpr;
+      const bPos=new Vec(ui.w-size/2,ui.h-(buttonCount+5.5)*size);
+      
+      const b=new BoxNode(
+        `${bPos.x}px`,
+        `${bPos.y}px`
+      );
+      
+      b.w=`${size-padding*2}px`;
+      b.h=`${size-padding*2}px`;
+      
+      b.style=`rounded/radius:0.02,fillColor:${Color.white().toHex()},textColor:${Color.rgb(0.2,0.2,0.2).toHex()}`;
+      b.clickable=true;
+      b.hoverStyle=b.style+`,fillColor:${theme.hover.toHex()}`;
+      b.hovercStyle=b.style+`,fillColor:${theme.hoverc.toHex()}`;
+      b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
+      b.text=button.alt??button.name;
+      b.onclicks={
+        "startend":(p,id)=>{
+          if(buttonDisableTimer>0)return;
+          if(button.func==undefined)return;
+          button.func(p,id);
+        }
+      };
+      selectButtons[button.name]=ui.add(b);
+      buttonCount++;
+    }
+    for(const b of buttons){
+      newButton(b);
+    }
+  }
+}
+function removeSelectButtons(){
+  for(const bid in selectButtons){
+    ui.delete(selectButtons[bid]);
+  }
+  selectButtons={};
 }
 function initUI(){
   initBottomBar();
@@ -1617,6 +1724,15 @@ function initPalette(){
     blackRectRight.z=-0.5;
     ui.add(blackRectRight);
   }
+  
+  if(paletteData!=undefined){
+    for(let i=0;i<paletteData.length;i++){
+      const pd=paletteData[i].map((c)=>{return Color.hex(c)});
+      if(palette[i]!=undefined){
+        palette[i].colors=pd;
+      }
+    }
+  }
 }
 function deleteColorGroup(i){
   const p=palette[i];
@@ -1763,7 +1879,7 @@ function updatePalette(){
       sizes.bottomBar*1.5+paletteSliderScroll,
       ui.h-sizes.paletteSliderHeight
     );
-    const sliderWidth=ui.w*2;
+    const sliderWidth=Math.ceil(palette.length/2)*size;
     const sliderHeight=sizes.paletteSliderHeight+padding;
     slider.w=`${sliderWidth}px`;
     slider.h=`${sliderHeight}px`;
@@ -1785,13 +1901,19 @@ function updatePalette(){
       ta.h=rect.h/ui.h;
     });
   }
+  const jsonPalette=[];
+  for(let i=0;i<palette.length;i++){
+    const p=palette[i];
+    if(p!=undefined){
+      const colors=p.colors.map((c)=>{
+        return c.toHex();
+      });
+      jsonPalette[i]=colors;
+    }
+  }
+  localStorage.setItem("palette",JSON.stringify(jsonPalette));
 }
 
-palette[0].colors=[
-  Color.rgb(1,0,0),
-  Color.rgb(0,1,0),
-  Color.rgb(0,0,1)
-]
 updatePalette();
 function pxlessVec(vec){
   return new Vec(
@@ -1909,6 +2031,20 @@ function draw(dt){
   for(let i=drawing.currentLayer+1;i<layers.length;i++){
     drawLayer(i);
   }
+  
+  //draw selection
+  if(selectFrom!=undefined&&selectTo!=undefined){
+    if(mode.main==="select"){
+      const drawpos=Vec.floor(cam.toScreen(selectFrom));
+      const drawsize=Vec.ceil(Vec.mul(Vec.sub(selectTo,selectFrom),cam.zoom));
+      Draw.strokeStyle="black";
+      Draw.lineWidth=dpr;
+      Drawv.strokeRect(drawpos,drawsize);
+    }else{
+      [selectFrom,selectTo]=[undefined,undefined];
+    }
+  }
+  
   lastFps=lastFps+((1000/dt)-lastFps)*0.1;
   Draw.fillStyle="white";
   Draw.font=`${dpr*5}px Arial`;
