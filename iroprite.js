@@ -135,6 +135,11 @@ let selectTo;
 let selectButtons={};
 let selectClipboard;
 let selectPasting=false;
+let selectDragFrom;
+let selectFromFrom;
+let selectToFrom;
+let selectDragType;
+let selectUndraggableDelay=0;
 
 const dpr=window.devicePixelRatio;
 const sizes={
@@ -279,7 +284,49 @@ function sameColor(col1,col2){
   }
   return col1.toHex()===col2.toHex();
 }
-
+function rectClosest(p,rect,cornerRadius){
+  const c=Mathk.clamp;
+  const px=p.x;
+  const py=p.y;
+  const x=rect.x;
+  const y=rect.y;
+  const w=rect.w;
+  const h=rect.h;
+  
+  const corners={
+    "tl":Math.hypot(px-x,py-y),
+    "tr":Math.hypot(px-(x+w),py-y),
+    "bl":Math.hypot(px-x,py-(y+h)),
+    "br":Math.hypot(px-(x+w),py-(y+h))
+  }
+  let cClosest;
+  let cClosestDist=Infinity;
+  for(const c in corners){
+    if(corners[c]<cClosestDist){
+      cClosestDist=corners[c];
+      cClosest=c;
+    }
+  }
+  if(cClosestDist<cornerRadius){
+    return {closest:cClosest,dist:cClosestDist};
+  }
+  
+  const sides={
+    "t":Math.hypot(px-c(px,x,x+w),py-y),
+    "b":Math.hypot(px-c(px,x,x+w),py-(y+h)),
+    "l":Math.hypot(px-x,py-c(py,y,y+h)),
+    "r":Math.hypot(px-(x+w),py-c(py,y,y+h)),
+  }
+  let closest;
+  let closestDist=Infinity;
+  for(const s in sides){
+    if(sides[s]<closestDist){
+      closestDist=sides[s];
+      closest=s;
+    }
+  }
+  return {closest:closest,dist:closestDist};
+}
 let rMenu={id:undefined,menus:[],arc:
   {from:0,to:Math.PI}
 }
@@ -329,7 +376,20 @@ pointer.start=(p,id)=>{
     fillReplace(cam.toWorld(p));
   }
   if(mode.main==="select"&&worldTouches.size==1&&worldTouches.has(id)){
-    selectFrom=Vec.floor(cam.toWorld(p));
+    if(!selectPasting){
+      selectFrom=Vec.floor(cam.toWorld(p));
+    }else{
+      selectDragFrom=cam.toWorld(p);
+      selectFromFrom=new Vec(selectFrom.x,selectFrom.y);
+      selectToFrom=new Vec(selectTo.x,selectTo.y);
+      const selectRect={x:selectFrom.x,y:selectFrom.y,w:selectTo.x-selectFrom.x,h:selectTo.y-selectFrom.y};
+      const s=rectClosest(cam.toWorld(p),selectRect,1/cam.zoom*20);
+      if(s.dist<1/cam.zoom*20){
+        selectDragType=s.closest;
+      }else{
+        selectDragType="all";
+      }
+    }
   }
 }
 pointer.move=(p,id,d)=>{
@@ -365,6 +425,8 @@ pointer.move=(p,id,d)=>{
     const zoomCenter=cam.toWorld(Vec.div(Vec.add(t1,t2),2));
     const zoomCenterOffset=Vec.sub(zoomCenterOrigin,zoomCenter);
     cam.pos=Vec.add(cam.pos,Vec.div(zoomCenterOffset,cam.zoom));
+    
+    selectUndraggableDelay=100;
   }
   if(mode.main==="brush"&&worldTouches.size==1&&worldTouches.has(id)){
     brush(cam.toWorld(p),cam.toWorld(Vec.add(p,d)));
@@ -373,7 +435,43 @@ pointer.move=(p,id,d)=>{
     eraser(cam.toWorld(p),cam.toWorld(Vec.add(p,d)));
   }
   if(mode.main==="select"&&worldTouches.size==1&&worldTouches.has(id)){
-    selectTo=Vec.floor(cam.toWorld(p));
+    if(!selectPasting){
+      selectTo=Vec.floor(cam.toWorld(p));
+    }else if(selectUndraggableDelay<=0){
+      const moveBy=(Vec.floor(Vec.sub(cam.toWorld(p),selectDragFrom)));
+      switch(selectDragType){
+        case "t":
+          selectFrom=Vec.add(selectFromFrom,new Vec(0,moveBy.y));
+          break;
+        case "b":
+          selectTo=Vec.add(selectToFrom,new Vec(0,moveBy.y));
+          break;
+        case "l":
+          selectFrom=Vec.add(selectFromFrom,new Vec(moveBy.x,0));
+          break;
+        case "r":
+          selectTo=Vec.add(selectToFrom,new Vec(moveBy.x,0));
+          break;
+        case "tl":
+          selectFrom=Vec.add(selectFromFrom,moveBy);
+          break;
+        case "tr":
+          selectFrom=Vec.add(selectFromFrom,new Vec(0,moveBy.y));
+          selectTo=Vec.add(selectToFrom,new Vec(moveBy.x,0));
+          break;
+        case "bl":
+          selectFrom=Vec.add(selectFromFrom,new Vec(moveBy.x,0));
+          selectTo=Vec.add(selectToFrom,new Vec(0,moveBy.y));
+          break;
+        case "br":
+          selectTo=Vec.add(selectToFrom,moveBy);
+          break;
+        case "all":
+          selectFrom=Vec.add(selectFromFrom,moveBy);
+          selectTo=Vec.add(selectToFrom,moveBy);
+          break;
+      }
+    }
   }
   if(rMenu.id!=undefined){
     if(rMenu.id===id){
@@ -756,18 +854,7 @@ function initBottomBar(){
     
     b.w=`${size-margin*2}px`;
     b.h=`${size-margin*2}px`;
-    let shape="rounded";
-    /*
-    variety in button shapes? nah
-    if(button.type==="radial"){
-      shape="circle";
-    }else if(button.type==="main"){
-      shape="rounded";
-    }else{
-      shape="chamfered";
-    }
-    */
-    b.style=`${shape}/radius:0.02,fillColor:${Color.white().toHex()},textColor:${Color.rgb(0.2,0.2,0.2).toHex()}`;
+    b.style=`rounded/radius:0.02,fillColor:${Color.white().toHex()},textColor:${Color.rgb(0.2,0.2,0.2).toHex()}`;
     b.clickable=true;
     b.hoverStyle=b.style+`,fillColor:${theme.hover.toHex()}`;
     b.hovercStyle=b.style+`,fillColor:${theme.hoverc.toHex()}`;
@@ -836,8 +923,7 @@ function updateButtons(){
     }
   }
 }
-function scalePixels(pixels,factor){
-  const result={};
+function getPixelsBox(pixels){
   let min=new Vec(Infinity,Infinity);
   let max=new Vec(-Infinity,-Infinity);
   for(const stringPos in pixels){
@@ -847,7 +933,14 @@ function scalePixels(pixels,factor){
     max.x=Math.max(max.x,pos.x);
     max.y=Math.max(max.y,pos.y);
   }
-  const size=Vec.add(max,new Vec(1, 1));
+  return {min,max};
+}
+function scalePixels(pixels,factor){
+  const result={};
+  const rect=getPixelsBox(pixels);
+  const min=rect.min;
+  const max=rect.max;
+  const size=Vec.sub(Vec.add(max,Vec.square(1)),min);
   const newSize=new Vec(
     Math.ceil(size.x*factor.x),
     Math.ceil(size.y*factor.y)
@@ -861,12 +954,10 @@ function scalePixels(pixels,factor){
       );
       const original=Vec.add(src,min);
       const color=pixels[original.toString()];
-
-      if(color!==undefined){
-        result[`${x},${y}`]=color;
-      }
+      result[`${x},${y}`]=color;
     }
   }
+  
   return result;
 }
 function copySelection(cut=false){
@@ -890,23 +981,61 @@ function copySelection(cut=false){
       }
     }
     if(cut){
+      if(layersHistory[drawing.currentLayer].length>=undoLimit)layersHistory[drawing.currentLayer].splice(0,1);
+      layersHistory[drawing.currentLayer].push(new Map(beforeChanged));
+      beforeChanged.clear();
       changePixels();
+      layersRedo[drawing.currentLayer]=[];
       tryCache();
     }
   }
 }
 function pasteSelection(){
   selectPasting=true;
+  const rect=getPixelsBox(selectClipboard);
+  selectFrom=rect.min;
+  selectTo=Vec.add(rect.max,Vec.square(1));
   removeSelectButtons();
   initSelectButtons();
 }
-function pasteSelectionConfirm(){
+function getToPaste(){
+  const rect=getPixelsBox(selectClipboard);
+  const translateTopLeft=Vec.sub(rect.min,new Vec(0,0));
+  const floored={};
   for(const stringPos in selectClipboard){
     const pos=Vec.fromString(stringPos);
+    const tpos=Vec.add(pos,translateTopLeft);
     const c=selectClipboard[stringPos];
+    floored[tpos.toString()]=c;
+  }
+  const scaleFactor=Vec.div2(
+    Vec.sub(selectTo,selectFrom),
+    Vec.sub(Vec.add(rect.max,Vec.square(1)),rect.min)
+  );
+  let scaled=scalePixels(floored,scaleFactor);
+  
+  let toPaste={};
+  const translate=selectFrom;
+  for(const stringPos in scaled){
+    const pos=Vec.fromString(stringPos);
+    const tpos=Vec.add(pos,translate);
+    const c=scaled[stringPos];
+    toPaste[tpos.toString()]=c;
+  }
+  return toPaste;
+}
+function pasteSelectionConfirm(){
+  const toPaste=getToPaste();
+  for(const stringPos in toPaste){
+    const pos=Vec.fromString(stringPos);
+    const c=toPaste[stringPos];
     changePixel(pos,c);
   }
+  if(layersHistory[drawing.currentLayer].length>=undoLimit)layersHistory[drawing.currentLayer].splice(0,1);
+  layersHistory[drawing.currentLayer].push(new Map(beforeChanged));
+  beforeChanged.clear();
   changePixels();
+  layersRedo[drawing.currentLayer]=[];
   tryCache();
   selectPasting=false;
   removeSelectButtons();
@@ -925,7 +1054,9 @@ function initSelectButtons(){
         {
           name:"paste",
           func:()=>{
-            pasteSelection();
+            if(selectClipboard){
+              pasteSelection();
+            }
           }
         },
         {
@@ -2156,6 +2287,21 @@ function draw(dt){
       Draw.strokeStyle="black";
       Draw.lineWidth=dpr;
       Drawv.strokeRect(drawpos,drawsize);
+      if(selectPasting){
+        const toPaste=getToPaste();
+        const toPasteMap=new Map(Object.entries(toPaste));
+        const toPasteChunkified=chunkify(toPasteMap);
+        for(const stringPos in toPasteChunkified){
+          const pos=Vec.fromString(stringPos);
+          const value=toPasteChunkified[stringPos];
+          const color=value.color;
+          const drawpos=Vec.floor(cam.toScreen(pos));
+          const drawsize=Vec.ceil(Vec.mul(Vec.square(cam.zoom),value.size));
+          
+          Draw.fillStyle=getDisplayedPixel(pos,true,color);
+          Drawv.fillRect(drawpos,drawsize);
+        }
+      }
     }else{
       [selectFrom,selectTo]=[undefined,undefined];
     }
@@ -2304,6 +2450,7 @@ const raf=new K.Raf((dt,t)=>{
   cacheTimer-=dt;
   buttonDisableTimer-=dt;
   disablePixelChangeTimer-=dt;
+  selectUndraggableDelay-=dt;
   for(const key in doubleClickTimer){
     doubleClickTimer[key]-=dt;
   }
