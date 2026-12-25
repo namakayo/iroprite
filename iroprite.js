@@ -935,29 +935,46 @@ function getPixelsBox(pixels){
   }
   return {min,max};
 }
-function scalePixels(pixels,factor){
+function scalePixels(pixels, factor) {
   const result={};
   const rect=getPixelsBox(pixels);
   const min=rect.min;
-  const max=rect.max;
-  const size=Vec.sub(Vec.add(max,Vec.square(1)),min);
-  const newSize=new Vec(
-    Math.ceil(size.x*factor.x),
-    Math.ceil(size.y*factor.y)
+
+  const size=Vec.sub(
+    Vec.add(rect.max,Vec.square(1)),
+    min
   );
 
-  for(let y=0;y<newSize.y;y++){
-    for(let x=0;x<newSize.x;x++){
+  const newSize=new Vec(
+    Math.ceil(size.x*Math.abs(factor.x)),
+    Math.ceil(size.y*Math.abs(factor.y))
+  );
+
+  const direction=new Vec(
+    Math.sign(factor.x),
+    Math.sign(factor.y)
+  );
+
+  for(let y=0;y<newSize.y; y++){
+    for(let x=0;x<newSize.x; x++){
       const src=new Vec(
-        Math.floor(x/factor.x),
-        Math.floor(y/factor.y)
+        Math.floor(
+          (direction.x<0?newSize.x-1-x:x)
+          /Math.abs(factor.x)
+        ),
+        Math.floor(
+          (direction.y<0?newSize.y-1-y:y)
+          /Math.abs(factor.y)
+        )
       );
       const original=Vec.add(src,min);
       const color=pixels[original.toString()];
-      result[`${x},${y}`]=color;
+      const finalX=direction.x<0?(x-newSize.x):x;
+      const finalY=direction.y<0?(y-newSize.y):y;
+      result[`${finalX},${finalY}`]=color;
     }
   }
-  
+
   return result;
 }
 function copySelection(cut=false){
