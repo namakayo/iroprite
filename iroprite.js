@@ -133,6 +133,8 @@ let bottomBarId;
 let selectFrom;
 let selectTo;
 let selectButtons={};
+let selectClipboard;
+let selectPasting=false;
 
 const dpr=window.devicePixelRatio;
 const sizes={
@@ -492,11 +494,7 @@ pointer.end=(p,id)=>{
     brushDragging=false;
     disablePixelChangeTimer=100;
   }
-  if(tapTimer>0){
-    if(tapPos!=undefined&&Vec.dst(tapPos,p)<20){
-      
-    }
-  }
+  
   isDrawing=false;
   if(changed.size>0){
     if(layersHistory[drawing.currentLayer].length>=undoLimit)layersHistory[drawing.currentLayer].splice(0,1);
@@ -582,7 +580,6 @@ const buttonPresets=[
     name:"select",
     func:()=>{
       switchMainMode("select");
-      initSelectButtons();
     }
   },
   {
@@ -716,10 +713,17 @@ const buttonPresets=[
   }
 ];
 function switchMainMode(to){
+  if(mode.main===to)return;
   if(mode.main==="select"){
+    if(selectPasting){
+      return;
+    }
     removeSelectButtons();
   }
   mode.main=to;
+  if(to==="select"){
+    initSelectButtons();
+  }
 }
 const buttons=[]
 function initBottomBar(){
@@ -832,16 +836,127 @@ function updateButtons(){
     }
   }
 }
-function initSelectButtons(){
-  if(Object.keys(selectButtons).length===0){
-    const buttons=[
-      {
-        name:"copy",
-        func:()=>{
-          console.log("h");
+function scalePixels(pixels,factor){
+  const result={};
+  let min=new Vec(Infinity,Infinity);
+  let max=new Vec(-Infinity,-Infinity);
+  for(const stringPos in pixels){
+    const pos=Vec.fromString(stringPos);
+    min.x=Math.min(min.x,pos.x);
+    min.y=Math.min(min.y,pos.y);
+    max.x=Math.max(max.x,pos.x);
+    max.y=Math.max(max.y,pos.y);
+  }
+  const size=Vec.add(max,new Vec(1, 1));
+  const newSize=new Vec(
+    Math.ceil(size.x*factor.x),
+    Math.ceil(size.y*factor.y)
+  );
+
+  for(let y=0;y<newSize.y;y++){
+    for(let x=0;x<newSize.x;x++){
+      const src=new Vec(
+        Math.floor(x/factor.x),
+        Math.floor(y/factor.y)
+      );
+      const original=Vec.add(src,min);
+      const color=pixels[original.toString()];
+
+      if(color!==undefined){
+        result[`${x},${y}`]=color;
+      }
+    }
+  }
+  return result;
+}
+function copySelection(cut=false){
+  if(selectFrom!=undefined&&selectTo!=undefined){
+    selectClipboard={};
+    const selectf=new Vec(
+      Math.min(selectFrom.x,selectTo.x),
+      Math.min(selectFrom.y,selectTo.y)
+    );
+    const selectt=new Vec(
+      Math.max(selectFrom.x,selectTo.x),
+      Math.max(selectFrom.y,selectTo.y)
+    );
+    for(let x=selectf.x;x<selectt.x;x++){
+      for(let y=selectf.y;y<selectt.y;y++){
+        selectClipboard[new Vec(x,y).toString()]=
+        layers[drawing.currentLayer].get(new Vec(x,y).toString());
+        if(cut){
+          changePixel(new Vec(x,y),undefined);
         }
       }
-    ]
+    }
+    if(cut){
+      changePixels();
+      tryCache();
+    }
+  }
+}
+function pasteSelection(){
+  selectPasting=true;
+  removeSelectButtons();
+  initSelectButtons();
+}
+function pasteSelectionConfirm(){
+  for(const stringPos in selectClipboard){
+    const pos=Vec.fromString(stringPos);
+    const c=selectClipboard[stringPos];
+    changePixel(pos,c);
+  }
+  changePixels();
+  tryCache();
+  selectPasting=false;
+  removeSelectButtons();
+  initSelectButtons();
+}
+function pasteSelectionCancel(){
+  selectPasting=false;
+  removeSelectButtons();
+  initSelectButtons();
+}
+function initSelectButtons(){
+  if(Object.keys(selectButtons).length===0){
+    let buttons;
+    if(!selectPasting){
+      buttons=[
+        {
+          name:"paste",
+          func:()=>{
+            pasteSelection();
+          }
+        },
+        {
+          name:"copy",
+          func:()=>{
+            copySelection();
+          }
+        },
+        {
+          name:"cut",
+          func:()=>{
+            copySelection(true);
+          }
+        }
+      ]
+    }else{
+      buttons=[
+        {
+          name:"confirm",
+          func:()=>{
+            pasteSelectionConfirm();
+          }
+        },
+        {
+          name:"cancel",
+          func:()=>{
+            pasteSelectionCancel();
+          }
+        }
+      ]
+    }
     let buttonCount=0;
     function newButton(button){
       const size=sizes.bottomBar/2;
@@ -883,6 +998,7 @@ function removeSelectButtons(){
   }
   selectButtons={};
 }
+
 function initUI(){
   initBottomBar();
   updateButtons();
