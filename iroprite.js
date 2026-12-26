@@ -315,11 +315,13 @@ function rectClosest(p,rect,cornerRadius){
     return {closest:cClosest,dist:cClosestDist};
   }
   
+  const cx=w>0?(c(px,x,x+w)):(c(px,x+w,x));
+  const cy=h>0?(c(py,y,y+y)):(c(py,y+h,y));
   const sides={
-    "t":Math.hypot(px-c(px,x,x+w),py-y),
-    "b":Math.hypot(px-c(px,x,x+w),py-(y+h)),
-    "l":Math.hypot(px-x,py-c(py,y,y+h)),
-    "r":Math.hypot(px-(x+w),py-c(py,y,y+h)),
+    "t":Math.hypot(px-cx,py-y),
+    "b":Math.hypot(px-cx,py-(y+h)),
+    "l":Math.hypot(px-x,py-cy),
+    "r":Math.hypot(px-(x+w),py-cy),
   }
   let closest;
   let closestDist=Infinity;
@@ -329,6 +331,7 @@ function rectClosest(p,rect,cornerRadius){
       closest=s;
     }
   }
+  
   return {closest:closest,dist:closestDist};
 }
 let rMenu={id:undefined,menus:[],arc:
@@ -714,19 +717,10 @@ const buttonPresets=[
     }
   },
   {
-    type:"radial",
-    name:"extra",
-    indicate:["eyedropper"],
-    
-    radial:(p,id,pos)=>{
-      radialMenu(pos,id,true,0,
-        {
-          name:"eyedropper",
-          func:()=>{
-            switchMainMode("eyedropper");
-          }
-        }
-      );
+    type:"main",
+    name:"eyedropper",
+    func:()=>{
+      switchMainMode("eyedropper");
     }
   },
   {
