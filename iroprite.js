@@ -1147,6 +1147,79 @@ function removeSideButtons(){
   }
   sideButtons={};
 }
+function transform(type){
+  const from=layers[drawing.currentLayer];
+  let to=new Map();
+  
+  switch(type){
+    case "hmir":
+      from.forEach((color,stringPos)=>{
+        const pos=Vec.fromString(stringPos);
+        const flippedPos=new Vec(
+          Math.floor(-(pos.x-drawing.size.x/2)+drawing.size.x/2),
+          pos.y
+        );
+        to.set(flippedPos.toString(),color);
+      });
+      break;
+    case "vmir":
+      from.forEach((color,stringPos)=>{
+        const pos=Vec.fromString(stringPos);
+        const flippedPos=new Vec(
+          pos.x,
+          Math.floor(-(pos.y-drawing.size.y/2)+drawing.size.y/2)
+        );
+        to.set(flippedPos.toString(),color);
+      });
+      break;
+    case "rotccw":
+      from.forEach((color,stringPos)=>{
+        const pos=Vec.fromString(stringPos);
+        const cx=drawing.size.x/2;
+        const cy=drawing.size.y/2;
+        function rot(pos){
+          return new Vec(
+            Math.floor(cx+(pos.y-cy)),
+            Math.floor(cy-(pos.x-cx))
+          );
+        }
+        const rotatedPos=rot(pos);
+        to.set(rotatedPos.toString(),color);
+      });
+      break;
+    case "rotcw":
+      from.forEach((color,stringPos)=>{
+        const pos=Vec.fromString(stringPos);
+        const cx=drawing.size.x/2;
+        const cy=drawing.size.y/2;
+        function rot(pos){
+          return new Vec(
+            Math.floor(cx-(pos.y-cy)),
+            Math.floor(cy+(pos.x-cx))
+          );
+        }
+        const rotatedPos=rot(pos);
+        to.set(rotatedPos.toString(),color);
+      });
+      break;
+  }
+  if(to.size>0){
+    from.forEach((color,stringPos)=>{
+      const pos=Vec.fromString(stringPos);
+      changePixel(pos,undefined);
+    });
+    to.forEach((color,stringPos)=>{
+      const pos=Vec.fromString(stringPos);
+      changePixel(pos,color);
+    });
+    if(layersHistory[drawing.currentLayer].length>=undoLimit)layersHistory[drawing.currentLayer].splice(0,1);
+    layersHistory[drawing.currentLayer].push(new Map(beforeChanged));
+    beforeChanged.clear();
+    changePixels();
+    layersRedo[drawing.currentLayer]=[];
+    tryCache();
+  }
+}
 
 function initUI(){
   initBottomBar();
@@ -1449,6 +1522,78 @@ function openPopup(name){
     
     popupBg.w=(rect.w*1.6)/ui.w;
     popupBg.h=(lastSliderRect.y+sizes.inputHeight*9-rect.y)/ui.h;
+  }
+  if(name==="settings"){
+    const buttons=[
+      {
+        name:"hmir",
+        alt:"horizontal mirror",
+        func:()=>{
+          transform("hmir");
+          togglePopup("settings");
+        }
+      },
+      {
+        name:"vmir",
+        alt:"vertical mirror",
+        func:()=>{
+          transform("vmir");
+          togglePopup("settings");
+        }
+      },
+      {
+        name:"rotccw",
+        alt:"rotate 90° counterclockwise",
+        func:()=>{
+          transform("rotccw");
+          togglePopup("settings");
+        }
+      },
+      {
+        name:"rotcw",
+        alt:"rotate 90° clockwise",
+        func:()=>{
+          transform("rotcw");
+          togglePopup("settings");
+        }
+      }
+    ];
+    const padding=dpr*3;
+    const size=new Vec(
+      ui.w*popupBg.w/2,
+      dpr*20
+    );
+    const paddedSize=Vec.sub(size,Vec.square(padding));
+    const originY=ui.h/2-Math.floor(buttons.length/2)*size.y/2;
+    for(let i=0;i<buttons.length;i++){
+      const button=buttons[i];
+      
+      const bPos=new Vec(
+        ui.w/2+(size.x/2*(i%2===0?(-1):(1))),
+        originY+Math.floor(i/2)*size.y
+      );
+      const b=new BoxNode();
+      b.x=`${bPos.x}px`;
+      b.y=`${bPos.y}px`;
+      b.w=`${paddedSize.x}px`;
+      b.h=`${paddedSize.y}px`;
+      b.z=2;
+      b.clickable=true;
+      b.style=`normal/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
+      b.hoverStyle=b.style+`,fillColor:${theme.hover.toHex()}`;
+      b.hovercStyle=b.style+`,fillColor:${theme.hoverc.toHex()}`;
+      b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
+      b.text=button.alt??button.name;
+      b.onclicks={
+        "startend":()=>{
+          button.func();
+        }
+      }
+      
+      ui.add(b);
+      popup.push(b);
+    }
+    popupBg.w=(popupBg.w*ui.w+padding)/ui.w;
   }
   
   {
