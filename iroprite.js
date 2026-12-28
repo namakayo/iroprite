@@ -756,6 +756,9 @@ const buttonPresets=[
         {
           name:"redo",
           func:()=>{
+            if(layersRedo[drawing.currentLayer]==undefined){
+              layersRedo[drawing.currentLayer]=[];
+            }
             const redo=layersRedo[drawing.currentLayer].pop();
             if(redo==undefined)return;
             changed=new Map(redo);
@@ -779,6 +782,9 @@ const buttonPresets=[
             const redo=new Map();
             for(const [stringPos] of undo){
               redo.set(stringPos,layers[drawing.currentLayer].get(stringPos));
+            }
+            if(layersRedo[drawing.currentLayer]==undefined){
+              layersRedo[drawing.currentLayer]=[];
             }
             layersRedo[drawing.currentLayer].push(redo);
             changePixels();
