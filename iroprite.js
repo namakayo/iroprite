@@ -689,6 +689,7 @@ function radialMenu(pos,id,half=false,offset=0,...menus){
   rMenu.id=id;
   rMenu.pos=pos;
   rMenu.selected=null;
+  ui.draw();
 }
 const buttonPresets=[
   {
