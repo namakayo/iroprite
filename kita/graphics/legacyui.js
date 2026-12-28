@@ -149,6 +149,7 @@ export class LegacyUI{
       inp.style.opacity=0;
       inp.tabIndex=-1;
       inp.style.pointerEvents="none";
+      inp.autocapitalize=node.textInputAutocapitalize?"sentences":"none";
       document.body.appendChild(inp);
       
       this.textInputs[node.id]=inp;

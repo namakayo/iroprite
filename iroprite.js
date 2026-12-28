@@ -1419,6 +1419,7 @@ function openPopup(name){
     hexInput.z=2;
     hexInput.style=`normal/textColor:black`;
     hexInput.focusStyle=hexInput.style+`,border,borderWidth:${dpr/2},borderColor:${theme.active.toHex()}`;
+    hexInput.textInputAutocapitalize=false;
     
     hexInput.onInput=(hex)=>{
       if(Color.validHex(hex)){
@@ -1685,6 +1686,7 @@ function openPopup(name){
     nameInput.style=`normal/textColor:black`;
     nameInput.focusStyle=nameInput.style+`,border,borderWidth:${dpr/2},borderColor:${theme.active.toHex()}`;
     nameInput.text=exportName;
+    nameInput.textInputAutocapitalize=false;
     
     nameInput.onInput=(name)=>{
       exportName=name;
