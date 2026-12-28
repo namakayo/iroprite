@@ -10,7 +10,7 @@ const Color=K.Color;
 const ClickBlocker=K.ClickBlocker;
 const Mathk=K.Mathk;
 
-const ver="iroprite 1.1";
+const ver="iroprite 1.2";
 
 //setup
 const screenRatio=window.innerWidth/window.innerHeight;
@@ -71,7 +71,7 @@ let beforeChanged=new Map();
 let cacheChanged=new Map();
 let drawing={
   currentLayer:0,
-  size:Vec.square(64)
+  size:Vec.square(32)
 };
 const cachedCanvas=[document.createElement("canvas")];
 cachedCanvas[0].width=drawing.size.x;
@@ -1133,6 +1133,7 @@ function initSideButtons(type){
               b.active=false;
             }
           }
+          ui.draw();
         }
       };
       if(button.indicate!=undefined){
@@ -1188,8 +1189,8 @@ function transform(type){
         const cy=drawing.size.y/2;
         function rot(pos){
           return new Vec(
-            Math.floor(cx+(pos.y-cy)),
-            Math.floor(cy-(pos.x-cx))
+            pos.y,
+            drawing.size.x-1-pos.x
           );
         }
         const rotatedPos=rot(pos);
@@ -1203,8 +1204,8 @@ function transform(type){
         const cy=drawing.size.y/2;
         function rot(pos){
           return new Vec(
-            Math.floor(cx-(pos.y-cy)),
-            Math.floor(cy+(pos.x-cx))
+            drawing.size.y-1-pos.y,
+            pos.x
           );
         }
         const rotatedPos=rot(pos);
