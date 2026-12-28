@@ -122,6 +122,7 @@ let popup=[];
 
 let lastFps=0;
 let buttonDisableTimer=0;
+let popupButtonDisableTimer=0;
 let disablePixelChangeTimer=0;
 //unused??
 let doubleClickTimer={
@@ -145,17 +146,22 @@ let selectUndraggableDelay=0;
 
 let sideButtons={};
 
+let toExport;
+let exportName="unnamed";
+
 const dpr=window.devicePixelRatio;
 const sizes={
-  bottomBar:30*dpr,
+  bottomBar:(30*dpr)/360*canv.width,
   layerBar:15*dpr,
   colorSquare:60*dpr,
   colorSliderWidth:10*dpr,
   radialMenuDistanceLimitMin:10*dpr,
   radialMenuDistanceLimitMax:80*dpr,
   inputHeight:8*dpr,
-  paletteSliderHeight:3*dpr
+  paletteSliderHeight:3*dpr,
+  exportDisplaySize:80*dpr
 }
+
 const theme={
   hover:Color.rgb(1,0,0),
   hoverc:Color.rgb(0.6,0,0),
@@ -544,7 +550,7 @@ pointer.move=(p,id,d)=>{
       const size=sizes.bottomBar/2-sizes.paletteSliderHeight;
       const padding=dpr*2;
       const paddedSize=size-padding;
-      const gap=((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1;
+      const gap=Math.floor(((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1);
       const count=palette.length/2+1;
       paletteSliderScroll=Mathk.clamp(paletteSliderScrollStart-(paletteSliderTouchStart-p.x),
       -(count-gap)*size,0);
@@ -892,6 +898,7 @@ function updateButtons(){
       }
     }
   }
+  ui.draw();
 }
 function getPixelsBox(pixels){
   let min=new Vec(Infinity,Infinity);
@@ -1556,13 +1563,23 @@ function openPopup(name){
           transform("rotcw");
           togglePopup("settings");
         }
+      },
+      {
+        name:"export",
+        alt:"export",
+        func:()=>{
+          togglePopup("export");
+        }
       }
     ];
+    
+    
     const padding=dpr*3;
     const size=new Vec(
       ui.w*popupBg.w/2,
       dpr*20
     );
+    
     const paddedSize=Vec.sub(size,Vec.square(padding));
     const originY=ui.h/2-Math.floor(buttons.length/2)*size.y/2;
     for(let i=0;i<buttons.length;i++){
@@ -1586,7 +1603,9 @@ function openPopup(name){
       b.text=button.alt??button.name;
       b.onclicks={
         "startend":()=>{
-          button.func();
+          if(popupButtonDisableTimer<=0){
+            button.func();
+          }
         }
       }
       
@@ -1594,6 +1613,121 @@ function openPopup(name){
       popup.push(b);
     }
     popupBg.w=(popupBg.w*ui.w+padding)/ui.w;
+    popupBg.h=((originY+size.y*(1+Math.floor(buttons.length/2)))-(originY)+padding)/ui.h;
+  }
+  if(name==="export"){
+    const bHeight=dpr*20;
+    const originY=ui.h/2-sizes.exportDisplaySize/2-bHeight/2-sizes.inputHeight;
+    const bSize=Vec.square(sizes.exportDisplaySize);
+    const b=new BoxNode();
+    const bPos=new Vec(
+      ui.w/2,
+      originY+bSize.y/2
+    );
+    b.x=`${bPos.x}px`;
+    b.y=`${bPos.y}px`;
+    b.w=`${bSize.x}px`;
+    b.h=`${bSize.y}px`;
+    b.z=2;
+    const rect=b.getBox(ui);
+    
+    const exportCanvas=document.createElement("canvas");
+    exportCanvas.width=drawing.size.x;
+    exportCanvas.height=drawing.size.y;
+    const ectx=exportCanvas.getContext("2d");
+    ectx.imageSmoothingEnabled=false;
+    for(let i=0;i<layers.length;i++){
+      const c=cache[i];
+      ectx.drawImage(c,0,0);
+    }
+    createBitmap(exportCanvas).then((img)=>{
+      b.image=backgroundCache;
+      b.imageOverlay=img;
+      toExport=img;
+      ui.draw();
+    });
+    
+    const buttons=[
+      {
+        name:"cancel",
+        func:()=>{
+          togglePopup("settings");
+        }
+      },
+      {
+        name:"download",
+        func:()=>{
+          exportCanvas.toBlob(blob=>{
+            const url=URL.createObjectURL(blob);
+            const a=document.createElement("a");
+            a.href=url;
+            a.download=`${exportName}.png`;
+            a.click();
+            URL.revokeObjectURL(url);
+          },"image/png");
+        }
+      }
+    ];
+    
+    const nameInput=new BoxNode();
+    nameInput.x=`${rect.x+rect.w/2}px`;
+    nameInput.y=`${rect.y+rect.h+sizes.inputHeight/2}px`;
+    nameInput.w=`${rect.h}px`;
+    nameInput.h=`${sizes.inputHeight}px`;
+    nameInput.baseline=-1;
+    nameInput.textInput=true;
+    nameInput.fillColor=Color.gray(0.95).toHex();
+    nameInput.z=2;
+    nameInput.style=`normal/textColor:black`;
+    nameInput.focusStyle=nameInput.style+`,border,borderWidth:${dpr/2},borderColor:${theme.active.toHex()}`;
+    nameInput.text=exportName;
+    
+    nameInput.onInput=(name)=>{
+      exportName=name;
+    };
+    
+    let bRect;
+    
+    for(let i=0;i<buttons.length;i++){
+      const button=buttons[i];
+      
+      const bPos=new Vec(
+        ui.w/2+rect.w/4*(i===0?(-1):(1)),
+        rect.y+rect.w+bHeight+sizes.inputHeight
+      );
+      const b=new BoxNode();
+      b.x=`${bPos.x}px`;
+      b.y=`${bPos.y}px`;
+      b.w=`${rect.w/2}px`;
+      b.h=`${bHeight}px`;
+      b.z=2;
+      b.clickable=true;
+      b.style=`rounded/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
+      b.hoverStyle=b.style+`,fillColor:${theme.hover.toHex()}`;
+      b.hovercStyle=b.style+`,fillColor:${theme.hoverc.toHex()}`;
+      b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
+      b.text=button.alt??button.name;
+      b.onclicks={
+        "startend":()=>{
+          if(popupButtonDisableTimer<=0){
+            button.func();
+          }
+        }
+      }
+      
+      ui.add(b);
+      popup.push(b);
+      
+      bRect=b.getBox(ui);
+    }
+    
+    ui.add(nameInput);
+    popup.push(nameInput);
+    
+    ui.add(b);
+    popup.push(b);
+    
+    popupBg.h=((bRect.y+bRect.h)-originY+sizes.inputHeight)/ui.h;
   }
   
   {
@@ -1808,6 +1942,7 @@ function togglePopup(name){
       mode.popup=null;
     }
   }
+  popupButtonDisableTimer=150;
   colorPicker.lastGroup=-1;
   colorPicker.lastSlot=-1;
   ui.draw();
@@ -2049,7 +2184,7 @@ function initPalette(){
   const size=sizes.bottomBar/2-sizes.paletteSliderHeight;
   const padding=dpr*2;
   const paddedSize=size-padding;
-  const gap=((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1;
+  const gap=Math.floor(((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1);
   for(let i=0;i<gap*2;i++){
     const p={
       id:undefined,
@@ -2106,6 +2241,7 @@ function initPalette(){
       id:undefined,
       colors:[]
     };
+    
     p.id=palette[i%(gap*2)].id;
     palette.push(p);
   }
@@ -2185,7 +2321,7 @@ function updatePalette(){
   const size=sizes.bottomBar/2-sizes.paletteSliderHeight;
   const padding=dpr*2;
   const paddedSize=size-padding;
-  const gap=((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1;
+  const gap=Math.floor(((ui.w-sizes.bottomBar*0.5)-sizes.bottomBar*1.5)/size+1);
   for(let i=0;i<gap*2;i++){
     const pos=new Vec(
       Math.floor(i/2)*size+size/2+sizes.bottomBar*1.5+paletteSliderScroll,
@@ -2612,6 +2748,7 @@ const raf=new K.Raf((dt,t)=>{
   tapTimer-=dt;
   cacheTimer-=dt;
   buttonDisableTimer-=dt;
+  popupButtonDisableTimer-=dt;
   disablePixelChangeTimer-=dt;
   selectUndraggableDelay-=dt;
   for(const key in doubleClickTimer){

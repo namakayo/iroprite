@@ -156,6 +156,7 @@ export class LegacyUI{
       
       function updateText(){
         const textSelectionStart=node.textSelectionStart;
+        
         if(node.focus&&textSelectionStart!=undefined){
           node.text=inp.value.slice(0,textSelectionStart)+"|"+inp.value.slice(textSelectionStart);
         }else{
@@ -167,10 +168,15 @@ export class LegacyUI{
         if(node.onInput){
           node.onInput(inp.value);
         }
+        node.lastTextInput=inp.value;
+        this.draw();
       });
       document.addEventListener("selectionchange",()=>{
-        node.textSelectionStart=inp.selectionStart;
-        updateText();
+        if(inp.value.length>0){
+          node.textSelectionStart=inp.selectionStart;
+          updateText();
+          this.draw();
+        }
       });
       
       const copy=Utils.clone(node);
