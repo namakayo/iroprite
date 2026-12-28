@@ -1638,7 +1638,9 @@ function openPopup(name){
     ectx.imageSmoothingEnabled=false;
     for(let i=0;i<layers.length;i++){
       const c=cache[i];
-      ectx.drawImage(c,0,0);
+      if(c!=undefined){
+        ectx.drawImage(c,0,0);
+      }
     }
     createBitmap(exportCanvas).then((img)=>{
       b.image=backgroundCache;

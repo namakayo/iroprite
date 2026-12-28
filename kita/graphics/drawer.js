@@ -9,6 +9,7 @@ export class Drawer{
     this.channel=channel;
     this.currentChannel=0;
     this.ctx=canv.getContext("2d");
+    this.ctx.imageSmoothingEnabled=false;
     document.addEventListener("drawchannel",(e)=>{
       this.currentChannel=e.detail.channel;
     });
