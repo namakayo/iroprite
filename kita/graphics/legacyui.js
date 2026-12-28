@@ -123,7 +123,6 @@ export class LegacyUI{
         }
       }
     }
-    this.draw();
   }
   clear(){
     this.nodes=[];
@@ -280,14 +279,6 @@ export class LegacyUI{
     ordered.sort((a,b)=>a.z-b.z);
     for(const c of ordered){
       c.draw(this);
-    }
-    if(this.debugPointer){
-      for(const [i,t] of this.pointer.touches){
-        Draw.fillStyle="yellow";
-        Draw.beginPath();
-        Drawv.circle(t,5);
-        Draw.fill();
-      }
     }
   }
   get w(){

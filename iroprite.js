@@ -10,6 +10,8 @@ const Color=K.Color;
 const ClickBlocker=K.ClickBlocker;
 const Mathk=K.Mathk;
 
+const ver="iroprite 1.1";
+
 //setup
 const screenRatio=window.innerWidth/window.innerHeight;
 
@@ -543,6 +545,7 @@ pointer.move=(p,id,d)=>{
       }
       rMenu.selected=part;
       rMenu.limitCircle.visible=Vec.dst(p,pos)>sizes.radialMenuDistanceLimitMax;
+      ui.draw();
     }
   }
   if(paletteSliderTouch!=undefined){
@@ -628,6 +631,7 @@ pointer.end=(p,id)=>{
         rMenu.funcs[rMenu.selected]();
         updateButtons();
       }
+      ui.draw();
     }
   }
   if(paletteSliderTouch!=undefined){
@@ -832,8 +836,7 @@ function initBottomBar(){
     b.h=`${size-margin*2}px`;
     b.style=`rounded/radius:0.02,fillColor:${Color.white().toHex()},textColor:${Color.rgb(0.2,0.2,0.2).toHex()}`;
     b.clickable=true;
-    b.hoverStyle=b.style+`,fillColor:${theme.hover.toHex()}`;
-    b.hovercStyle=b.style+`,fillColor:${theme.hoverc.toHex()}`;
+    
     b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
     b.text=button.alt??button.name;
     b.onclicks={
@@ -1115,8 +1118,7 @@ function initSideButtons(type){
       
       b.style=`rounded/radius:0.02,fillColor:${Color.white().toHex()},textColor:${Color.rgb(0.2,0.2,0.2).toHex()}`;
       b.clickable=true;
-      b.hoverStyle=b.style+`,fillColor:${theme.hover.toHex()}`;
-      b.hovercStyle=b.style+`,fillColor:${theme.hoverc.toHex()}`;
+      
       b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
       b.text=button.alt??button.name;
       b.onclicks={
@@ -1443,8 +1445,7 @@ function openPopup(name){
     addButton.z=2;
     addButton.clickable=true;
     addButton.style=`rounded/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
-    addButton.hoverStyle=addButton.style+`,fillColor:${theme.hover.toHex()}`;
-    addButton.hovercStyle=addButton.style+`,fillColor:${theme.hoverc.toHex()}`;
+    
     addButton.activeStyle=addButton.style+`,fillColor:${theme.active.toHex()}`;
     addButton.text="add";
     addButton.onclicks={
@@ -1597,8 +1598,7 @@ function openPopup(name){
       b.z=2;
       b.clickable=true;
       b.style=`normal/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
-      b.hoverStyle=b.style+`,fillColor:${theme.hover.toHex()}`;
-      b.hovercStyle=b.style+`,fillColor:${theme.hoverc.toHex()}`;
+      
       b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
       b.text=button.alt??button.name;
       b.onclicks={
@@ -1703,8 +1703,7 @@ function openPopup(name){
       b.z=2;
       b.clickable=true;
       b.style=`rounded/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
-      b.hoverStyle=b.style+`,fillColor:${theme.hover.toHex()}`;
-      b.hovercStyle=b.style+`,fillColor:${theme.hoverc.toHex()}`;
+      
       b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
       b.text=button.alt??button.name;
       b.onclicks={
@@ -1792,6 +1791,7 @@ function updateColorPickerUI(){
   }
   updateColorPickerUISlider();
   updateColorPickerUIGroup();
+  ui.draw();
 }
 function updateColorPickerUISlider(){
   const sSlider=ui.find(colorPicker["sliders-s"]);
@@ -1863,6 +1863,7 @@ function updateColorPickerUIGroup(force=false){
           copySelectedColor();
         }else{
           colorPicker.palSlot=i;
+          updateColorPickerUIGroup(true);
         }
       }
     }
@@ -1882,6 +1883,7 @@ function copySelectedColor(){
   updateColorPicker();
   updateColorPickerUI();
   updateColorPickerUIHue();
+  ui.draw();
 }
 function updateColorPickerUIHue(){
   if(colorPicker.huePointer==undefined){
@@ -1910,6 +1912,7 @@ function updateColorPickerUIHue(){
     gradient.addColorStop(0,"white");
     gradient.addColorStop(1,Color.hslToRgb(colorPicker.h,1,0.5).toHex());
     colorSquare.fillColor=gradient;
+    
   }
 }
 function closePopup(){
@@ -1967,8 +1970,7 @@ function initLayerUI(){
   addb.h=addb.w;
   addb.style=`rounded/radius:0.02,fillColor:${Color.white().toHex()},textColor:${Color.rgb(0.2,0.2,0.2).toHex()}`;
   addb.clickable=true;
-  addb.hoverStyle=addb.style+`,fillColor:${theme.hover.toHex()}`;
-  addb.hovercStyle=addb.style+`,fillColor:${theme.hoverc.toHex()}`;
+  
   addb.activeStyle=addb.style+`,fillColor:${theme.active.toHex()}`;
   
   const addbPos=new Vec(ui.w-size/2,ui.h-sizes.bottomBar-sizes.layerBar/2);
@@ -2458,6 +2460,7 @@ function updatePalette(){
     }
   }
   localStorage.setItem("palette",JSON.stringify(jsonPalette));
+  ui.draw();
 }
 
 updatePalette();
@@ -2617,7 +2620,6 @@ function draw(dt){
   Draw.fillText(`${Math.round(lastFps)} fps`,0,dpr);
   
   Draw.textAlign="right";
-  const ver="iroprite 1.0";
   Draw.fillStyle=Color.rgba(1,1,1,0.5).toHex();
   Draw.font=`${dpr*3}px Arial`;
   Draw.fillText(ver,ui.w,dpr);
@@ -2764,8 +2766,6 @@ const raf=new K.Raf((dt,t)=>{
   }
   draw(dt);
   if(mode.popup==="color"){
-    updateColorPickerUI();
-    updateColorPickerUIHue();
     
     function changeColor(p){
       const colorSquare=ui.find(colorPicker.id);
@@ -2780,6 +2780,7 @@ const raf=new K.Raf((dt,t)=>{
       colorPicker.l=hsl.l;
       
       updateColorPicker();
+      updateColorPickerUI();
     }
     function changeColorHue(p){
       const colorSlider=ui.find(colorPicker.hid);
@@ -2788,6 +2789,8 @@ const raf=new K.Raf((dt,t)=>{
       const pos=Vec.div2(Vec.sub(p,new Vec(rect.x,rect.y)),new Vec(rect.w,rect.h));
       colorPicker.h=Mathk.clamp(pos.y,0,1);
       updateColorPicker();
+      updateColorPickerUIHue();
+      updateColorPickerUI();
     }
     
     if(colorPicker.tid!=undefined&&pointer.touches.has(colorPicker.tid)){
