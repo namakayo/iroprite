@@ -71,7 +71,7 @@ let beforeChanged=new Map();
 let cacheChanged=new Map();
 let drawing={
   currentLayer:0,
-  size:Vec.square(32)
+  size:Vec.square(96)
 };
 const cachedCanvas=[document.createElement("canvas")];
 cachedCanvas[0].width=drawing.size.x;
