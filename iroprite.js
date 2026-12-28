@@ -1537,6 +1537,10 @@ function openPopup(name){
   if(name==="settings"){
     const buttons=[
       {
+        type:"label",
+        name:"transform"
+      },
+      {
         name:"hmir",
         alt:"horizontal mirror",
         func:()=>{
@@ -1569,6 +1573,10 @@ function openPopup(name){
         }
       },
       {
+        type:"label",
+        name:"export"
+      },
+      {
         name:"export",
         alt:"export",
         func:()=>{
@@ -1585,38 +1593,89 @@ function openPopup(name){
     );
     
     const paddedSize=Vec.sub(size,Vec.square(padding));
-    const originY=ui.h/2-Math.floor(buttons.length/2)*size.y/2;
+    let labels=0;
+    for(const b of buttons){
+      if(b.type!=undefined&&b.type==="label"){
+        labels++;
+      }
+    }
+    const labelHeight=dpr*5;
+    const originY=ui.h/2-Math.floor((buttons.length-labels)/2)*size.y/2-labels*labelHeight*0.75;
+    let lastY=originY;
+    let prev="";
     for(let i=0;i<buttons.length;i++){
       const button=buttons[i];
       
-      const bPos=new Vec(
-        ui.w/2+(size.x/2*(i%2===0?(-1):(1))),
-        originY+Math.floor(i/2)*size.y
-      );
-      const b=new BoxNode();
-      b.x=`${bPos.x}px`;
-      b.y=`${bPos.y}px`;
-      b.w=`${paddedSize.x}px`;
-      b.h=`${paddedSize.y}px`;
-      b.z=2;
-      b.clickable=true;
-      b.style=`normal/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
-      
-      b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
-      b.text=button.alt??button.name;
-      b.onclicks={
-        "startend":()=>{
-          if(popupButtonDisableTimer<=0){
-            button.func();
+      if(button.type!=undefined&&button.type==="label"){
+        const bPos=new Vec(
+          ui.w/2,
+          lastY-size.y/2+labelHeight*0.5+padding/2
+        );
+        lastY=bPos.y+size.y-labelHeight*1.5+padding/2;
+        prev="label";
+        const b=new BoxNode();
+        b.x=`${bPos.x}px`;
+        b.y=`${bPos.y}px`;
+        b.w=`${size.x*2}px`;
+        b.h=`${labelHeight}px`;
+        b.z=2;
+        b.style=`normal/textColor:black,fillColor:${Color.gray(0.95).toHex()}`;
+        b.text=button.alt??button.name;
+        
+        ui.add(b);
+        popup.push(b);
+      }else{
+        const lr=prev==="lbutton"?(1):(-1);
+        let nextType;
+        if(buttons[i+1]!=undefined){
+          if(buttons[i+1].type==undefined){
+            nextType="button";
+          }else{
+            nextType=buttons[i+1].type;
           }
         }
+        const bPos=new Vec(
+          ui.w/2+(size.x/2*(lr)),
+          lastY
+        );
+        
+        if(prev==="lbutton"||nextType==="label"){
+          lastY=bPos.y+size.y;
+        }
+        if(
+          (prev==="rbutton"&&nextType==="label")
+          ||
+          (nextType==undefined)
+        ){
+          bPos.x=ui.w/2;
+        }
+        
+        prev=lr===1?("rbutton"):("lbutton");
+        
+        const b=new BoxNode();
+        b.x=`${bPos.x}px`;
+        b.y=`${bPos.y}px`;
+        b.w=`${paddedSize.x}px`;
+        b.h=`${paddedSize.y}px`;
+        b.z=2;
+        b.clickable=true;
+        b.style=`normal/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
+        
+        b.text=button.alt??button.name;
+        b.onclicks={
+          "startend":()=>{
+            if(popupButtonDisableTimer<=0){
+              button.func();
+            }
+          }
+        }
+        
+        ui.add(b);
+        popup.push(b);
       }
-      
-      ui.add(b);
-      popup.push(b);
     }
     popupBg.w=(popupBg.w*ui.w+padding)/ui.w;
-    popupBg.h=((originY+size.y*(1+Math.floor(buttons.length/2)))-(originY)+padding)/ui.h;
+    popupBg.h=(lastY-originY+size.y+padding)/ui.h;
   }
   if(name==="export"){
     const bHeight=dpr*20;
