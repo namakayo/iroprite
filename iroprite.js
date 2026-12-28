@@ -2203,6 +2203,7 @@ function swapLayer(from,to){
     cachedCanvas,
     cache,
     layersHistory,
+    layersRedo,
     layersVisible
   ]){
     [e[to],e[from]]=[e[from],e[to]];
