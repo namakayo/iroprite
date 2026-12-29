@@ -71,7 +71,7 @@ let beforeChanged=new Map();
 let cacheChanged=new Map();
 let drawing={
   currentLayer:0,
-  size:new Vec(96,96)
+  size:new Vec(48,96)
 };
 const cachedCanvas=[document.createElement("canvas")];
 cachedCanvas[0].width=drawing.size.x;
@@ -1168,7 +1168,7 @@ function removeSideButtons(){
 function transform(type){
   const from=layers[drawing.currentLayer];
   let to=new Map();
-  
+  let requestResize;
   switch(type){
     case "hmir":
       from.forEach((color,stringPos)=>{
@@ -1191,35 +1191,40 @@ function transform(type){
       });
       break;
     case "rotccw":
+      const w=drawing.size.x;
+      const h=drawing.size.y;
+      const offsetX=(w-h)/2;
+      const offsetY=(h-w)/2;
+      
       from.forEach((color,stringPos)=>{
         const pos=Vec.fromString(stringPos);
-        const cx=drawing.size.x/2;
-        const cy=drawing.size.y/2;
-        function rot(pos){
-          return new Vec(
-            pos.y,
-            drawing.size.x-1-pos.x
-          );
-        }
-        const rotatedPos=rot(pos);
+      
+        const rotatedPos=new Vec(
+          offsetX+pos.y,
+          offsetY+w-1-pos.x
+        );
+      
         to.set(rotatedPos.toString(),color);
       });
       break;
-    case "rotcw":
+    case "rotcw": {
+      const w=drawing.size.x;
+      const h=drawing.size.y;
+      const offsetX=(w-h)/2;
+      const offsetY=(h-w)/2;
+      
       from.forEach((color,stringPos)=>{
         const pos=Vec.fromString(stringPos);
-        const cx=drawing.size.x/2;
-        const cy=drawing.size.y/2;
-        function rot(pos){
-          return new Vec(
-            drawing.size.y-1-pos.y,
-            pos.x
-          );
-        }
-        const rotatedPos=rot(pos);
+      
+        const rotatedPos=new Vec(
+          offsetX+h-1-pos.y,
+          offsetY+pos.x
+        );
+      
         to.set(rotatedPos.toString(),color);
       });
       break;
+    }
   }
   if(to.size>0){
     from.forEach((color,stringPos)=>{
@@ -1238,7 +1243,37 @@ function transform(type){
     tryCache();
   }
 }
-
+async function resizeCanvas(to){
+  disablePixelChangeTimer=Infinity;
+  drawing.size=to;
+  backgroundCache=undefined;
+  cachingBackground=false;
+  clearChangePixelBuffer();
+  for(let i=0;i<layers.length;i++){
+    drawing.currentLayer=i;
+    cachedCanvas[i].width=drawing.size.x;
+    cachedCanvas[i].height=drawing.size.y;
+    cached=false;
+    clearCache(i);
+    
+    layers[drawing.currentLayer].forEach((color,stringPos)=>{
+      const pos=Vec.fromString(stringPos);
+      cacheChanged.set(pos,color);
+    });
+    await cacheCanvas();
+  }
+  disablePixelChangeTimer=0;
+}
+function clearCache(i){
+  cache[i]=undefined;
+  Draw.channel("cache"+drawing.currentLayer);
+  Draw.clearRect(0,0,drawing.size.x,drawing.size.y);
+}
+function clearChangePixelBuffer(){
+  changed.clear();
+  cacheChanged.clear();
+  beforeChanged.clear();
+}
 function initUI(){
   initBottomBar();
   updateButtons();
