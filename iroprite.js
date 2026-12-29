@@ -34,6 +34,15 @@ pcanv.id="pointercanv";
 pcanv.style.zIndex=9999;
 const uicanv=newCanvas();
 
+function resizeScreen(to){
+  canv.width=to.x;
+  canv.height=to.y;
+  pcanv.width=to.x;
+  pcanv.height=to.y;
+  uicanv.width=to.x;
+  uicanvcanv.height=to.y;
+}
+
 const uidrawer=new K.Drawer(uicanv,0);
 const drawer=new K.Drawer(canv,1);
 Draw.channel(1);
@@ -1620,6 +1629,13 @@ function openPopup(name){
         }
       },
       {
+        name:"resize",
+        alt:"resize canvas",
+        func:()=>{
+          
+        }
+      },
+      {
         type:"label",
         name:"export"
       },
@@ -1669,7 +1685,7 @@ function openPopup(name){
       }
     }
     const labelHeight=dpr*5;
-    const originY=ui.h/2-Math.floor((buttons.length-labels)/2)*size.y/2-labels*labelHeight*0.75;
+    const originY=ui.h/2-Math.ceil((buttons.length-labels)/2)*size.y/2-labels*labelHeight*0.75;
     let lastY=originY;
     let prev="";
     for(let i=0;i<buttons.length;i++){
@@ -2956,6 +2972,11 @@ const raf=new K.Raf((dt,t)=>{
       const p=pointer.touches.get(colorPicker.thid);
       changeColorHue(p);
     }
+  }
+  
+  if(window.innerWidth!==canv.width||window.innerHeight!==canv.height){
+    const to=new Vec(window.innerWidth,window.innerWidth/screenRatio);
+    resizeScreen(to);
   }
 });
 raf.run()
