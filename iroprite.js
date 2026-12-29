@@ -146,6 +146,11 @@ let sideButtons={};
 let toExport;
 let exportName="unnamed";
 
+let fullscreen=false;
+
+let printedText="";
+let printedTextTimer=0;
+
 const dpr=window.devicePixelRatio;
 const sizes={
   bottomBar:(30*dpr)/360*canv.width,
@@ -1624,6 +1629,28 @@ function openPopup(name){
         func:()=>{
           togglePopup("export");
         }
+      },
+      {
+        type:"label",
+        name:"fullscreen"
+      },
+      {
+        name:"fullscreen",
+        alt:"fullscreen",
+        func:()=>{
+          if(fullscreen){
+            fullscreen=false;
+            document.exitFullscreen();
+          }else{
+            if(document.fullscreenEnabled){
+              fullscreen=true;
+              document.documentElement.requestFullscreen();
+            }else{
+              print("Full screen is not supported.");
+              togglePopup("settings");
+            }
+          }
+        }
       }
     ];
     
@@ -1686,6 +1713,8 @@ function openPopup(name){
         }
         if(
           (prev==="rbutton"&&nextType==="label")
+          ||
+          (prev==="label"&&nextType==="label")
           ||
           (nextType==undefined)
         ){
@@ -2731,6 +2760,23 @@ function draw(dt){
   Draw.fillStyle=Color.rgba(1,1,1,0.5).toHex();
   Draw.font=`${dpr*3}px Arial`;
   Draw.fillText(ver,ui.w,dpr);
+  if(printedTextTimer>0){
+    Draw.textAlign="left";
+    Draw.textBaseline="bottom";
+    const a=Mathk.clamp(printedTextTimer/500,0,1);
+    const sa=Mathk.clamp(printedTextTimer/100,0,1);
+    Draw.fillStyle=Color.rgba(1,1,0,a).toHex();
+    Draw.strokeStyle=Color.rgba(0,0,0,sa).toHex();
+    Draw.font=`${dpr*4}px Arial`;
+    const pos=new Vec(dpr,ui.h-sizes.bottomBar-sizes.layerBar-dpr);
+    Drawv.strokeText(printedText,pos);
+    Drawv.fillText(printedText,pos);
+  }
+}
+
+function print(text){
+  printedText=text;
+  printedTextTimer=2000;
 }
 
 async function createBitmap(source,useId=true){
@@ -2861,6 +2907,7 @@ const raf=new K.Raf((dt,t)=>{
   popupButtonDisableTimer-=dt;
   disablePixelChangeTimer-=dt;
   selectUndraggableDelay-=dt;
+  printedTextTimer-=dt;
   for(const key in doubleClickTimer){
     doubleClickTimer[key]-=dt;
   }
