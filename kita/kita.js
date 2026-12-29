@@ -1,6 +1,10 @@
 //Barrel file for the Kita framework,
 //import everything from here
 
+//Please do not actually use this framework for your own safety
+//Think of all the better frameworks you could use
+//Rather than whatever this thing called Kita is
+
 //math
 export * from "./math/binary.js";
 export * from "./math/mathk.js";
