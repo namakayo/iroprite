@@ -71,7 +71,7 @@ let beforeChanged=new Map();
 let cacheChanged=new Map();
 let drawing={
   currentLayer:0,
-  size:Vec.square(96)
+  size:new Vec(96,96)
 };
 const cachedCanvas=[document.createElement("canvas")];
 cachedCanvas[0].width=drawing.size.x;
@@ -81,12 +81,7 @@ cacheDrawers.push(new K.Drawer(cachedCanvas[0],"cache0"));
 const cam=new K.Cam(canv);
 cam.pos=Vec.div(drawing.size,2);
 cam.zoom=1;
-{
-  const v=cam.toScreen(new Vec(0,0));
-  const min=v.x<v.y?v.x:v.y;
-  //i dont know why the hell its 16
-  cam.zoom=min/16;
-}
+cam.zoom=canv.width/drawing.size.x;
 
 const mode={
   main:"view",
@@ -565,6 +560,7 @@ pointer.end=(p,id)=>{
   if(mode.main==="eyedropper"&&worldTouches.size==1&&worldTouches.has(id)){
     const pos=Vec.floor(cam.toWorld(p));
     const color=layers[drawing.currentLayer].get(pos.toString());
+    console.log(color)
     if(color!=undefined){
       const hsl=color.toHsl();
       const hsv=Color.hslToHsv(hsl.h,hsl.s,hsl.l);
