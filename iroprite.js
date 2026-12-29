@@ -223,6 +223,11 @@ function fillBucket(p){
   for(const [stringPos,ncolor] of layers[drawing.currentLayer]){
     const pos=Vec.fromString(stringPos);
     const i=pos.y*drawing.size.x+pos.x;
+    if(
+      pos.x<0||pos.y<0||
+      pos.x>=drawing.size.x||
+      pos.y>=drawing.size.y
+    )continue;
     layer[i]=ncolor;
   }
   const targetColor=layers[drawing.currentLayer].get(originPos.toString());
