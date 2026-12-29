@@ -1202,7 +1202,7 @@ function transform(type){
         const rotatedPos=new Vec(
           offsetX+pos.y,
           offsetY+w-1-pos.x
-        );
+        ).floorInPlace();
       
         to.set(rotatedPos.toString(),color);
       });
@@ -1219,7 +1219,7 @@ function transform(type){
         const rotatedPos=new Vec(
           offsetX+h-1-pos.y,
           offsetY+pos.x
-        );
+        ).floorInPlace();
       
         to.set(rotatedPos.toString(),color);
       });
