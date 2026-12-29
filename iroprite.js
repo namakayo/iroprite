@@ -34,13 +34,17 @@ pcanv.id="pointercanv";
 pcanv.style.zIndex=9999;
 const uicanv=newCanvas();
 
+let resizeScreenTimer=0;
 function resizeScreen(to){
-  canv.width=to.x;
-  canv.height=to.y;
-  pcanv.width=to.x;
-  pcanv.height=to.y;
-  uicanv.width=to.x;
-  uicanvcanv.height=to.y;
+  if(resizeScreenTimer<=0){
+    canv.width=to.x;
+    canv.height=to.y;
+    pcanv.width=to.x;
+    pcanv.height=to.y;
+    uicanv.width=to.x;
+    uicanvcanv.height=to.y;
+    resizeScreenTimer=100;
+  }
 }
 
 const uidrawer=new K.Drawer(uicanv,0);
@@ -2924,6 +2928,7 @@ const raf=new K.Raf((dt,t)=>{
   disablePixelChangeTimer-=dt;
   selectUndraggableDelay-=dt;
   printedTextTimer-=dt;
+  resizeScreenTimer-=dt;
   for(const key in doubleClickTimer){
     doubleClickTimer[key]-=dt;
   }
