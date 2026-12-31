@@ -587,7 +587,7 @@ pointer.end=(p,id)=>{
   if(mode.main==="eyedropper"&&worldTouches.size==1&&worldTouches.has(id)){
     const pos=Vec.floor(cam.toWorld(p));
     const color=layers[drawing.currentLayer].get(pos.toString());
-    console.log(color)
+    
     if(color!=undefined){
       const hsl=color.toHsl();
       const hsv=Color.hslToHsv(hsl.h,hsl.s,hsl.l);
@@ -1523,8 +1523,8 @@ function openPopup(name){
     hexInput.textInput=true;
     hexInput.fillColor=Color.gray(0.95).toHex();
     hexInput.z=2;
-    hexInput.style=`normal/textColor:black`;
-    hexInput.focusStyle=hexInput.style+`,border,borderWidth:${dpr/2},borderColor:${theme.active.toHex()}`;
+    hexInput.style=`normal/textColor:black,border,borderWidth:${dpr/2},borderColor:${Color.gray(0.75).toHex()},borderType:bottom`;
+    hexInput.focusStyle=hexInput.style+`,borderColor:${theme.active.toHex()},borderType:all`;
     hexInput.textInputAutocapitalize=false;
     
     hexInput.onInput=(hex)=>{
@@ -1857,8 +1857,8 @@ function openPopup(name){
     nameInput.textInput=true;
     nameInput.fillColor=Color.gray(0.95).toHex();
     nameInput.z=2;
-    nameInput.style=`normal/textColor:black`;
-    nameInput.focusStyle=nameInput.style+`,border,borderWidth:${dpr/2},borderColor:${theme.active.toHex()}`;
+    nameInput.style=`normal/textColor:black,border,borderWidth:${dpr/2},borderColor:${Color.gray(0.75).toHex()},borderType:bottom`;
+    nameInput.focusStyle=nameInput.style+`,borderColor:${theme.active.toHex()},borderType:all`;
     nameInput.text=exportName;
     nameInput.textInputAutocapitalize=false;
     
@@ -2016,9 +2016,8 @@ function openPopup(name){
     widthInput.textInput=true;
     widthInput.fillColor=Color.gray(0.95).toHex();
     widthInput.z=2;
-    widthInput.style=`normal/textColor:black`;
-    widthInput.focusStyle=widthInput.style+`,border,borderWidth:${dpr/2},borderColor:${theme.active.toHex()}`;
-    widthInput.textInputAutocapitalize=false;
+    widthInput.style=`normal/textColor:black,border,borderWidth:${dpr/2},borderColor:${Color.gray(0.75).toHex()},borderType:bottom`;
+    widthInput.focusStyle=widthInput.style+`,borderColor:${theme.active.toHex()},borderType:all`;
     widthInput.text=resizeAmount.x;
     widthInput.onInput=(n)=>{
       resizeAmount.x=n;

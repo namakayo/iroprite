@@ -540,6 +540,7 @@ export class BoxNode extends Node{
     stylemod.radius??=0.05;
     stylemod.border??=false;
     stylemod.textColor??="white";
+    stylemod.borderType??="all";
     
     if(style=="chamfered"){
       const lines=UIUtils.chamferBox(parsed,stylemod.radius*ui.s,ui);
@@ -590,7 +591,15 @@ export class BoxNode extends Node{
     }
     if(style!="none"&&stylemod.border){
       Draw.lineWidth=stylemod.borderWidth??1;
-      Draw.stroke();
+      
+      if(stylemod.borderType==="all"){
+        Draw.stroke();
+      }else if(stylemod.borderType==="bottom"){
+        const rect=this.getBox(ui);
+        Draw.moveTo(rect.x,rect.y+rect.h);
+        Draw.lineTo(rect.x+rect.w,rect.y+rect.h);
+        Draw.stroke();
+      }
     }
     if(this.image!=undefined){
       const rect=this.getBox(this);
