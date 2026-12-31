@@ -7,6 +7,16 @@ export class Mathk{
     new Vec(-1,0),
     new Vec(0,-1)
   ]
+  static d8=[
+    new Vec(1,0),
+    new Vec(1,1),
+    new Vec(0,1),
+    new Vec(-1,1),
+    new Vec(-1,0),
+    new Vec(-1,-1),
+    new Vec(0,-1),
+    new Vec(1,-1)
+  ]
   static TAU=Math.PI*2;
   static sigmoid(value){
     return 1/(1+Math.pow(Math.E,-value))*2-1;

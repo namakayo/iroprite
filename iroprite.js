@@ -10,7 +10,7 @@ const Color=K.Color;
 const ClickBlocker=K.ClickBlocker;
 const Mathk=K.Mathk;
 
-const ver="iroprite 1.2";
+const ver="iroprite 1.3";
 
 //setup
 const screenRatio=window.innerWidth/window.innerHeight;
@@ -84,7 +84,7 @@ let beforeChanged=new Map();
 let cacheChanged=new Map();
 let drawing={
   currentLayer:0,
-  size:new Vec(48,96)
+  size:new Vec(64,64)
 };
 const cachedCanvas=[document.createElement("canvas")];
 cachedCanvas[0].width=drawing.size.x;
@@ -183,6 +183,10 @@ const theme={
   active:Color.rgb(0,0.2,0.8),
   white:Color.white()
 }
+
+let resizeDir=new Vec();
+let resizeAmount=new Vec(0,0);
+let resizeButtons={};
 
 function changePixel(pos,color=undefined){
   if(disablePixelChangeTimer>0)return;
@@ -1261,12 +1265,20 @@ function transform(type){
     tryCache();
   }
 }
-async function resizeCanvas(to){
+async function resizeCanvas(to,dir){
   disablePixelChangeTimer=Infinity;
-  drawing.size=to;
+  
   backgroundCache=undefined;
   cachingBackground=false;
   clearChangePixelBuffer();
+  
+  dir.addInPlace(Vec.square(1)).divInPlace(2);
+  const transform=Vec.floor(new Vec(
+    (to.x-drawing.size.x)*dir.x,
+    (to.y-drawing.size.y)*dir.y
+  ));
+  drawing.size=to;
+  
   for(let i=0;i<layers.length;i++){
     drawing.currentLayer=i;
     cachedCanvas[i].width=drawing.size.x;
@@ -1274,12 +1286,45 @@ async function resizeCanvas(to){
     cached=false;
     clearCache(i);
     
+    const transformed=new Map();
+    layers[drawing.currentLayer].forEach((color,stringPos)=>{
+      const pos=Vec.add(Vec.fromString(stringPos),transform);
+      transformed.set(pos.toString(),color);
+    });
+    
+    layers[drawing.currentLayer]=new Map(transformed);
     layers[drawing.currentLayer].forEach((color,stringPos)=>{
       const pos=Vec.fromString(stringPos);
       cacheChanged.set(pos,color);
     });
+    
+    const transformedHistory=[];
+    for(let j=0;j<layersHistory[i].length;j++){
+      const u=layersHistory[i][j];
+      transformedHistory[j]=new Map();
+      u.forEach((color,stringPos)=>{
+        const pos=Vec.add(Vec.fromString(stringPos),transform);
+        transformedHistory[j].set(pos.toString(),color);
+      });
+    }
+    
+    layersHistory[i]=transformedHistory;
+    
+    const transformedRedo=[];
+    for(let j=0;j<layersRedo[i].length;j++){
+      const u=layersRedo[i][j];
+      transformedRedo[j]=new Map();
+      u.forEach((color,stringPos)=>{
+        const pos=Vec.add(Vec.fromString(stringPos),transform);
+        transformedRedo[j].set(pos.toString(),color);
+      });
+    }
+    
+    layersRedo[i]=transformedRedo;
+    
     await cacheCanvas();
   }
+  
   disablePixelChangeTimer=0;
 }
 function clearCache(i){
@@ -1287,6 +1332,7 @@ function clearCache(i){
   Draw.channel("cache"+drawing.currentLayer);
   Draw.clearRect(0,0,drawing.size.x,drawing.size.y);
 }
+
 function clearChangePixelBuffer(){
   changed.clear();
   cacheChanged.clear();
@@ -1636,7 +1682,7 @@ function openPopup(name){
         name:"resize",
         alt:"resize canvas",
         func:()=>{
-          
+          togglePopup("resize");
         }
       },
       {
@@ -1648,28 +1694,6 @@ function openPopup(name){
         alt:"export",
         func:()=>{
           togglePopup("export");
-        }
-      },
-      {
-        type:"label",
-        name:"fullscreen"
-      },
-      {
-        name:"fullscreen",
-        alt:"fullscreen",
-        func:()=>{
-          if(fullscreen){
-            fullscreen=false;
-            document.exitFullscreen();
-          }else{
-            if(document.fullscreenEnabled){
-              fullscreen=true;
-              document.documentElement.requestFullscreen();
-            }else{
-              print("Full screen is not supported.");
-              togglePopup("settings");
-            }
-          }
         }
       }
     ];
@@ -1875,7 +1899,6 @@ function openPopup(name){
       
       bRect=b.getBox(ui);
     }
-    
     ui.add(nameInput);
     popup.push(nameInput);
     
@@ -1883,6 +1906,197 @@ function openPopup(name){
     popup.push(b);
     
     popupBg.h=((bRect.y+bRect.h)-originY+sizes.inputHeight)/ui.h;
+  }
+  if(name==="resize"){
+    const bHeight=dpr*20;
+    const bSize=Vec.square(sizes.inputHeight*2);
+    const originY=ui.h/2-bSize.y/2-sizes.inputHeight*2.5;
+    
+    const center=new Vec(ui.w/2,originY+bSize.y/2);
+    
+    function newButton(rPos){
+      const b=new BoxNode();
+      const bPos=new Vec(
+        center.x+rPos.x*bSize.x,
+        center.y+rPos.y*bSize.y
+      );
+      b.x=`${bPos.x}px`;
+      b.y=`${bPos.y}px`;
+      b.w=`${bSize.x}px`;
+      b.h=`${bSize.y}px`;
+      b.z=2;
+      b.clickable=true;
+      b.dir=rPos;
+      b.style=`rounded/radius:0.01,textColor:black`;
+      b.activeStyle=b.style+`,fillColor:${theme.active.toHex()},textColor:white`;
+      switch(rPos.toString()){
+        case "0,0":
+          b.text="0";
+          break;
+        case "1,0":
+          b.text="→";
+          break;
+        case "1,1":
+          b.text="↘";
+          break;
+        case "0,1":
+          b.text="↓";
+          break;
+        case "-1,1":
+          b.text="↙";
+          break;
+        case "-1,0":
+          b.text="←";
+          break;
+        case "-1,-1":
+          b.text="↖";
+          break;
+        case "0,-1":
+          b.text="↑";
+          break;
+        case "1,-1":
+          b.text="↗";
+          break;
+      }
+      
+      b.onclicks={
+        "startend":()=>{
+          resizeDir=new Vec(b.dir.x,b.dir.y);
+          for(const d in resizeButtons){
+            const dir=Vec.fromString(d);
+            const rbid=resizeButtons[d];
+            const rb=ui.find(rbid);
+            if(rb!=undefined){
+              rb.active=(resizeDir.x===rb.dir.x)&&(resizeDir.y===rb.dir.y);
+            }
+          }
+          ui.draw();
+        }
+      }
+      if((resizeDir.x===rPos.x)&&(resizeDir.y===rPos.y)){
+        b.active=true;
+      }
+      resizeButtons[rPos.toString()]=ui.add(b);
+      popup.push(b);
+    }
+    
+    
+    const buttons=[
+      {
+        name:"cancel",
+        func:()=>{
+          togglePopup("settings");
+        }
+      },
+      {
+        name:"confirm",
+        func:()=>{
+          if(Number.isFinite(Number(resizeAmount.x))
+          &&
+          Number.isFinite(Number(resizeAmount.y))){
+            resizeCanvas(resizeAmount,Vec.mul(resizeDir,-1));
+            print(`resized to ${resizeAmount.x}x${resizeAmount.y}`);
+          }else{
+            print("resize fail: input is not a number");
+          }
+          togglePopup("resize");
+        }
+      }
+    ];
+    
+    resizeAmount=new Vec(drawing.size.x,drawing.size.y);
+    
+    const widthInput=new BoxNode();
+    widthInput.x=`${center.x-bSize.x/4}px`;
+    widthInput.y=`${center.y+bSize.y+sizes.inputHeight*2.5}px`;
+    widthInput.w=`${bSize.x*1.5}px`;
+    widthInput.h=`${sizes.inputHeight}px`;
+    widthInput.baseline=0;
+    widthInput.align=1;
+    widthInput.textInput=true;
+    widthInput.fillColor=Color.gray(0.95).toHex();
+    widthInput.z=2;
+    widthInput.style=`normal/textColor:black`;
+    widthInput.focusStyle=widthInput.style+`,border,borderWidth:${dpr/2},borderColor:${theme.active.toHex()}`;
+    widthInput.textInputAutocapitalize=false;
+    widthInput.text=resizeAmount.x;
+    widthInput.onInput=(n)=>{
+      resizeAmount.x=n;
+    }
+    
+    const heightInput=Utils.clone(widthInput);
+    heightInput.x=`${center.x+bSize.x/4}px`;
+    heightInput.align=-1;
+    heightInput.text=resizeAmount.y;
+    heightInput.onInput=(n)=>{
+      resizeAmount.y=n;
+    }
+    
+    let bRect;
+    let leftMost=Infinity;
+    let rightMost=-Infinity;
+    
+    for(let i=0;i<buttons.length;i++){
+      const button=buttons[i];
+      
+      const bPos=new Vec(
+        ui.w/2+bSize.x*3/4*(i===0?(-1):(1)),
+        center.y+bSize.y+bHeight+sizes.inputHeight*2.5
+      );
+      leftMost=Math.min(bPos.x);
+      rightMost=Math.max(bPos.y);
+      const b=new BoxNode();
+      b.x=`${bPos.x}px`;
+      b.y=`${bPos.y}px`;
+      b.w=`${bSize.x*3/2}px`;
+      b.h=`${bHeight}px`;
+      b.z=2;
+      b.clickable=true;
+      b.style=`rounded/radius:0.02,fillColor:${Color.gray(0.95).toHex()},textColor:black`;
+      
+      b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
+      b.text=button.alt??button.name;
+      b.onclicks={
+        "startend":()=>{
+          if(popupButtonDisableTimer<=0){
+            button.func();
+          }
+        }
+      }
+      
+      ui.add(b);
+      popup.push(b);
+      
+      bRect=b.getBox(ui);
+    }
+    const hRect=heightInput.getBox(ui);
+    const xSign=new BoxNode();
+    xSign.x=`${hRect.x}px`;
+    xSign.y=`${(hRect.y+hRect.h/2)}px`;
+    xSign.w=`${hRect.h}px`;
+    xSign.h=`${hRect.h}px`;
+    xSign.align=1;
+    xSign.style="none/textColor:black";
+    xSign.text="x";
+    xSign.z=2;
+    
+    ui.add(xSign);
+    popup.push(xSign);
+    
+    resizeButtons={};
+    resizeDir=new Vec(0,0);
+    for(const d of Mathk.d8){
+      newButton(d);
+    }
+    newButton(new Vec(0,0));
+    
+    ui.add(widthInput);
+    popup.push(widthInput);
+    ui.add(heightInput);
+    popup.push(heightInput);
+    
+    popupBg.h=((bRect.y+bRect.h+bSize.y)-originY+sizes.inputHeight)/ui.h;
+    popupBg.w=(rightMost-leftMost)/ui.w;
   }
   
   {
@@ -2981,7 +3195,7 @@ const raf=new K.Raf((dt,t)=>{
   
   if(window.innerWidth!==canv.width||window.innerHeight!==canv.height){
     const to=new Vec(window.innerWidth,window.innerWidth/screenRatio);
-    resizeScreen(to);
+    
   }
 });
 raf.run()
