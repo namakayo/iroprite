@@ -1931,7 +1931,7 @@ function openPopup(name){
       b.activeStyle=b.style+`,fillColor:${theme.active.toHex()},textColor:white`;
       switch(rPos.toString()){
         case "0,0":
-          b.text="0";
+          b.text="◯";
           break;
         case "1,0":
           b.text="→";
