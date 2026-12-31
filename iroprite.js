@@ -1858,6 +1858,8 @@ function openPopup(name){
             a.click();
             URL.revokeObjectURL(url);
           },"image/png");
+          print("exporting...");
+          togglePopup("export");
         }
       }
     ];
