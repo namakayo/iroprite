@@ -867,7 +867,7 @@ function initBottomBar(){
     b.style=`rounded/radius:0.02,fillColor:${Color.white().toHex()},textColor:${Color.rgb(0.2,0.2,0.2).toHex()}`;
     b.clickable=true;
     
-    b.activeStyle=b.style+`,fillColor:${theme.active.toHex()}`;
+    b.activeStyle=b.style+`,fillColor:${theme.active.toHex()},textColor:white`;
     b.text=button.alt??button.name;
     b.onclicks={
       "startend":(p,id)=>{
