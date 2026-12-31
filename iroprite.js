@@ -162,6 +162,7 @@ let exportName="unnamed";
 let fullscreen=false;
 
 let printedText="";
+let printedTextPriority;
 let printedTextTimer=0;
 
 const dpr=window.devicePixelRatio;
@@ -793,6 +794,7 @@ const buttonPresets=[
             layersHistory[drawing.currentLayer].push(undo);
             changePixels();
             tryCache();
+            print("redo");
           }
         },
         {
@@ -812,6 +814,7 @@ const buttonPresets=[
             layersRedo[drawing.currentLayer].push(redo);
             changePixels();
             tryCache();
+            print("undo");
           }
         }
       );
@@ -1090,12 +1093,14 @@ function initSideButtons(type){
           name:"copy",
           func:()=>{
             copySelection();
+            print("copied");
           }
         },
         {
           name:"cut",
           func:()=>{
             copySelection(true);
+            print("cut");
           }
         }
       ]
@@ -1105,6 +1110,7 @@ function initSideButtons(type){
           name:"confirm",
           func:()=>{
             pasteSelectionConfirm();
+            print("pasted");
           }
         },
         {
@@ -1298,29 +1304,33 @@ async function resizeCanvas(to,dir){
       cacheChanged.set(pos,color);
     });
     
-    const transformedHistory=[];
-    for(let j=0;j<layersHistory[i].length;j++){
-      const u=layersHistory[i][j];
-      transformedHistory[j]=new Map();
-      u.forEach((color,stringPos)=>{
-        const pos=Vec.add(Vec.fromString(stringPos),transform);
-        transformedHistory[j].set(pos.toString(),color);
-      });
+    if(layersHistory[i]!=undefined){
+      const transformedHistory=[];
+      for(let j=0;j<layersHistory[i].length;j++){
+        const u=layersHistory[i][j];
+        transformedHistory[j]=new Map();
+        u.forEach((color,stringPos)=>{
+          const pos=Vec.add(Vec.fromString(stringPos),transform);
+          transformedHistory[j].set(pos.toString(),color);
+        });
+      }
+      
+      layersHistory[i]=transformedHistory;
     }
     
-    layersHistory[i]=transformedHistory;
-    
-    const transformedRedo=[];
-    for(let j=0;j<layersRedo[i].length;j++){
-      const u=layersRedo[i][j];
-      transformedRedo[j]=new Map();
-      u.forEach((color,stringPos)=>{
-        const pos=Vec.add(Vec.fromString(stringPos),transform);
-        transformedRedo[j].set(pos.toString(),color);
-      });
+    if(layersRedo[i]!=undefined){
+      const transformedRedo=[];
+      for(let j=0;j<layersRedo[i].length;j++){
+        const u=layersRedo[i][j];
+        transformedRedo[j]=new Map();
+        u.forEach((color,stringPos)=>{
+          const pos=Vec.add(Vec.fromString(stringPos),transform);
+          transformedRedo[j].set(pos.toString(),color);
+        });
+      }
+      
+      layersRedo[i]=transformedRedo;
     }
-    
-    layersRedo[i]=transformedRedo;
     
     await cacheCanvas();
   }
@@ -1652,6 +1662,7 @@ function openPopup(name){
         func:()=>{
           transform("hmir");
           togglePopup("settings");
+          print("mirrored horizontally");
         }
       },
       {
@@ -1660,6 +1671,7 @@ function openPopup(name){
         func:()=>{
           transform("vmir");
           togglePopup("settings");
+          print("mirrored vertically");
         }
       },
       {
@@ -1668,6 +1680,7 @@ function openPopup(name){
         func:()=>{
           transform("rotccw");
           togglePopup("settings");
+          print("rotated 90° CCW");
         }
       },
       {
@@ -1676,6 +1689,7 @@ function openPopup(name){
         func:()=>{
           transform("rotcw");
           togglePopup("settings");
+          print("rotated 90° CW");
         }
       },
       {
@@ -2993,7 +3007,7 @@ function draw(dt){
   Draw.fillStyle=Color.rgba(1,1,1,0.5).toHex();
   Draw.font=`${dpr*3}px Arial`;
   Draw.fillText(ver,ui.w,dpr);
-  if(printedTextTimer>0){
+  if(printedTextTimer>0||printedTextPriority!=undefined){
     Draw.textAlign="left";
     Draw.textBaseline="bottom";
     const a=Mathk.clamp(printedTextTimer/500,0,1);
@@ -3002,14 +3016,21 @@ function draw(dt){
     Draw.strokeStyle=Color.rgba(0,0,0,sa).toHex();
     Draw.font=`${dpr*4}px Arial`;
     const pos=new Vec(dpr,ui.h-sizes.bottomBar-sizes.layerBar-dpr);
-    Drawv.strokeText(printedText,pos);
-    Drawv.fillText(printedText,pos);
+    const txt=printedTextPriority??printedText;
+    Drawv.strokeText(txt,pos);
+    Drawv.fillText(txt,pos);
   }
 }
 
 function print(text){
   printedText=text;
   printedTextTimer=2000;
+}
+function printPriority(text){
+  printedTextPriority=text;
+}
+function printPriorityReset(){
+  printedTextPriority=undefined;
 }
 
 async function createBitmap(source,useId=true){
