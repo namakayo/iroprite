@@ -1,14 +1,16 @@
 import * as K from "./kita/kita.js";
 
-const Drawv=K.Drawv;
-const Draw=K.Draw;
-const LegacyUI=K.LegacyUI;
-const BoxNode=K.BoxNode;
-const Vec=K.Vec;
-const Utils=K.Utils;
-const Color=K.Color;
-const ClickBlocker=K.ClickBlocker;
-const Mathk=K.Mathk;
+const {
+  Drawv,
+  Draw,
+  LegacyUI,
+  BoxNode,
+  Vec,
+  Utils,
+  Color,
+  ClickBlocker,
+  Mathk
+}=K;
 
 const ver="iroprite 1.3";
 
@@ -188,6 +190,11 @@ const theme={
 let resizeDir=new Vec();
 let resizeAmount=new Vec(0,0);
 let resizeButtons={};
+
+let layerSliderId;
+let layerSliderFrom;
+let layerSlider=0;
+let layerSliderLast=0;
 
 function changePixel(pos,color=undefined){
   if(disablePixelChangeTimer>0)return;
@@ -583,6 +590,17 @@ pointer.move=(p,id,d)=>{
       updatePalette();
     }
   }
+  if(layerSliderId!=undefined){
+    if(layerSliderId===id){
+      const gap=(ui.w-sizes.layerBar*2)/sizes.layerBar;
+      
+      layerSlider=Mathk.clamp(layerSliderLast-(layerSliderFrom-p.x),
+        -(Math.max(0,layers.length-gap)*sizes.layerBar),0
+      );
+      updateLayersUISlide();
+      ui.draw();
+    }
+  }
 }
 pointer.end=(p,id)=>{
   if(mode.main==="eyedropper"&&worldTouches.size==1&&worldTouches.has(id)){
@@ -662,6 +680,12 @@ pointer.end=(p,id)=>{
     if(paletteSliderTouch===id){
       paletteSliderTouch=undefined;
       paletteSliderScrollStart=paletteSliderScroll;
+    }
+  }
+  if(layerSliderId!=undefined){
+    if(layerSliderId===id){
+      layerSliderId=undefined;
+      layerSliderLast=layerSlider;
     }
   }
 }
@@ -1248,7 +1272,7 @@ function transform(type){
           offsetX+h-1-pos.y,
           offsetY+pos.x
         ).floorInPlace();
-      
+        
         to.set(rotatedPos.toString(),color);
       });
       break;
@@ -2007,9 +2031,11 @@ function openPopup(name){
       {
         name:"confirm",
         func:()=>{
-          if(Number.isFinite(Number(resizeAmount.x))
+          resizeAmount.x=Number(resizeAmount.x);
+          resizeAmount.y=Number(resizeAmount.y);
+          if(Number.isFinite(resizeAmount)
           &&
-          Number.isFinite(Number(resizeAmount.y))){
+          Number.isFinite(resizeAmount)){
             resizeCanvas(resizeAmount,Vec.mul(resizeDir,-1));
             print(`resized to ${resizeAmount.x}x${resizeAmount.y}`);
           }else{
@@ -2337,6 +2363,8 @@ function togglePopup(name){
 }
 
 function initLayerUI(){
+  const size=sizes.layerBar;
+  
   const lbar=new BoxNode(0,1);
   lbar.align=-1;
   lbar.baseline=1;
@@ -2345,10 +2373,18 @@ function initLayerUI(){
   lbar.y=`${ui.h-sizes.bottomBar}px`;
   lbar.style=`normal/fillColor:${Color.rgb(0,0,0).toHex()}`;
   lbar.z=-1;
+  
+  const rbar=Utils.clone(lbar);
+  rbar.z=-0.1;
+  rbar.align=1;
+  rbar.x=1;
+  rbar.w=size*2/ui.w;
+  
   ui.add(lbar);
+  ui.add(rbar);
   
   const addb=new BoxNode();
-  const size=sizes.layerBar;
+  
   const padding=dpr*3;
   const paddedSize=size-padding;
   addb.w=`${paddedSize}px`;
@@ -2418,6 +2454,28 @@ function initLayerUI(){
   ui.add(addb);
   ui.add(movb);
 }
+function updateLayersUISlide(){
+  const padding=dpr*3;
+  const size=sizes.layerBar;
+  const paddedSize=size-padding;
+  for(let i=0;i<layersUI.length;i++){
+    const id=layersUI[i];
+    const s=ui.find(id);
+    if(s!=undefined){
+      const x=(i+0.5)*size+layerSlider;
+      s.x=`${x}px`;
+      const o=ui.find(s.overlayId);
+      const b=ui.find(s.borderId);
+      
+      o.x=s.x;
+      b.x=s.x;
+      ui.findTouchAreas(id).forEach(ta=>{
+        ta.x=x/ui.w;
+      });
+    }
+    layersUI[id]=undefined;
+  }
+}
 function updateLayerUI(){
   const padding=dpr*3;
   const size=sizes.layerBar;
@@ -2426,7 +2484,7 @@ function updateLayerUI(){
     if(layersUI[i]==undefined){
       const s=new BoxNode();
       
-      s.x=`${(i+0.5)*size}px`;
+      s.x=`${(i+0.5)*size+layerSlider}px`;
       s.y=`${ui.h-sizes.bottomBar-sizes.layerBar/2}px`;
       s.w=`${paddedSize}px`;
       s.h=s.w;
@@ -2436,6 +2494,7 @@ function updateLayerUI(){
       s.index=i;
       s.onclicks={
         "startend":(p,id,_,ta)=>{
+          if(p.x>ui.w-size*2)return;
           const i=ta.node.index;
           if(drawing.currentLayer!==i){
             drawing.currentLayer=i;
@@ -2445,6 +2504,11 @@ function updateLayerUI(){
             layersVisible[i]=!layersVisible[i];
             updateLayerUI();
           }
+        },
+        "start":(p,id)=>{
+          if(p.x>ui.w-size*2)return;
+          layerSliderId=id;
+          layerSliderFrom=p.x;
         }
       }
       
@@ -2453,7 +2517,7 @@ function updateLayerUI(){
       const o=Utils.clone(s);
       o.style=`normal/fillColor:${Color.rgba(0,0,0,0.5).toHex()}`;
       o.clickable=false;
-      o.z=0;
+      o.z=-0.11;
       o.visible=false;
       s.overlayId=ui.add(o);
       
@@ -2471,7 +2535,7 @@ function updateLayerUI(){
     const s=ui.find(layersUI[i]);
     
     if(s==undefined)continue;
-    const x=(i+0.5)*size;
+    const x=(i+0.5)*size+layerSlider;
     s.x=`${x}px`;
     
     s.index=i;
