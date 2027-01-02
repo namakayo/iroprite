@@ -2033,9 +2033,9 @@ function openPopup(name){
         func:()=>{
           resizeAmount.x=Number(resizeAmount.x);
           resizeAmount.y=Number(resizeAmount.y);
-          if(Number.isFinite(resizeAmount)
+          if(Number.isFinite(resizeAmount.x)
           &&
-          Number.isFinite(resizeAmount)){
+          Number.isFinite(resizeAmount.y)){
             resizeCanvas(resizeAmount,Vec.mul(resizeDir,-1));
             print(`resized to ${resizeAmount.x}x${resizeAmount.y}`);
           }else{
@@ -2464,7 +2464,11 @@ function initLayerUI(){
           name:"-",
           func:()=>{
             if(layers.length>1){
-              togglePopup("deleteLayer");
+              if(layers[drawing.currentLayer].size===0){
+                deleteLayer(drawing.currentLayer);
+              }else{
+                togglePopup("deleteLayer");
+              }
             }
           }
         },
