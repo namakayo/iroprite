@@ -1616,8 +1616,8 @@ function openPopup(name){
                 const p=palette[colorPicker.palGroup].colors;
                 [p[colorPicker.palSlot],p[colorPicker.palSlot-1]]
                 =[p[colorPicker.palSlot-1],p[colorPicker.palSlot]];
-                updateColorPickerUIGroup(true);
                 colorPicker.palSlot--;
+                updateColorPickerUIGroup(true);
               }
             }
           },
@@ -1628,8 +1628,8 @@ function openPopup(name){
               if(colorPicker.palSlot<p.length-1){
                 [p[colorPicker.palSlot],p[colorPicker.palSlot+1]]
                 =[p[colorPicker.palSlot+1],p[colorPicker.palSlot]];
-                updateColorPickerUIGroup(true);
                 colorPicker.palSlot++;
+                updateColorPickerUIGroup(true);
               }
             }
           }
