@@ -18,7 +18,7 @@ const ver="iroprite 1.3";
 const screenRatio=window.innerWidth/window.innerHeight;
 
 const canv=document.createElement("canvas");
-canv.width=window.innerWidth;
+canv.width=window.innerWidth  ;
 canv.height=canv.width/screenRatio;
 canv.style.position="absolute";
 document.body.appendChild(canv);
@@ -2139,6 +2139,63 @@ function openPopup(name){
     popupBg.h=((bRect.y+bRect.h+bSize.y)-originY+sizes.inputHeight)/ui.h;
     popupBg.w=(rightMost-leftMost)/ui.w;
   }
+  if(name==="deleteLayer"){
+    const width=ui.w/4*2;
+    const height=width/1.5;
+    const bHeight=height/2.5;
+    const padding=dpr*3;
+    const box=new BoxNode(0.5,0.5);
+    box.w=`${width}px`;
+    box.h=`${height}px`;
+    const rect=box.getBox(ui);
+    
+    const text=new BoxNode();
+    text.z=2;
+    text.x=`${ui.w/2}px`;
+    text.y=`${rect.y}px`;
+    text.baseline=-1;
+    text.w=`${rect.w}px`;
+    text.h=`${height-bHeight}px`;
+    text.style="none/textColor:black";
+    text.text="delete this layer? this cant be undone";
+    
+    ui.add(text);
+    popup.push(text);
+    
+    const cancel=new BoxNode();
+    cancel.z=2;
+    cancel.x=`${rect.x+rect.w/4+padding/3}px`;
+    cancel.y=`${rect.y+rect.h-bHeight/2}px`;
+    cancel.w=`${rect.w/2-padding}px`;
+    cancel.h=`${bHeight-padding}px`;
+    cancel.style="rounded/radius:0.04,textColor:black";
+    cancel.text="cancel";
+    cancel.clickable=true;
+    cancel.onclicks={
+      "startend":()=>{
+        togglePopup("deleteLayer");
+      }
+    };
+    
+    const confirm=Utils.clone(cancel);
+    confirm.x=`${rect.x+rect.w-rect.w/4-padding/3}px`;
+    confirm.text="delete";
+    confirm.onclicks={
+      "startend":()=>{
+        deleteLayer(drawing.currentLayer);
+        togglePopup("deleteLayer");
+      }
+    };
+    
+    ui.add(cancel);
+    popup.push(cancel);
+    
+    ui.add(confirm);
+    popup.push(confirm);
+    
+    popupBg.h=(rect.h)/ui.h;
+    popupBg.w=(rect.w)/ui.w;
+  }
   
   {
     const cb=new ClickBlocker(0.5,0.5);
@@ -2407,7 +2464,7 @@ function initLayerUI(){
           name:"-",
           func:()=>{
             if(layers.length>1){
-              deleteLayer(drawing.currentLayer);
+              togglePopup("deleteLayer");
             }
           }
         },
